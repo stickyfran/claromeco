@@ -1,0 +1,122 @@
+package com.miclaro.manager
+
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import com.miclaro.manager.data.ClaroApiClient
+import com.miclaro.manager.data.ClaroLine
+import com.miclaro.manager.data.SessionExpiredException
+import com.miclaro.manager.data.SessionManager
+import com.miclaro.manager.ui.DashboardScreen
+import com.miclaro.manager.ui.LoginWebViewScreen
+import com.miclaro.manager.ui.RechargeSheet
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val sessionManager = SessionManager(applicationContext)
+        val apiClient = ClaroApiClient(sessionManager)
+
+        setContent {
+            MaterialTheme {
+                val scope = rememberCoroutineScope()
+                var isLoggedIn by remember { mutableStateOf(sessionManager.hasSession()) }
+                var lines by remember { mutableStateOf<List<ClaroLine>>(emptyList()) }
+                var isRefreshing by remember { mutableStateOf(false) }
+                var errorMessage by remember { mutableStateOf<String?>(null) }
+                var rechargeTarget by remember { mutableStateOf<ClaroLine?>(null) }
+                var isSubmittingRecharge by remember { mutableStateOf(false) }
+                var showQuickWebView by remember { mutableStateOf(false) }
+
+                fun refreshLines() {
+                    scope.launch {
+                        isRefreshing = true
+                        errorMessage = null
+                        try {
+                            lines = apiClient.fetchLinesAndConsumptions()
+                        } catch (e: SessionExpiredException) {
+                            sessionManager.clearSession()
+                            isLoggedIn = false
+                        } catch (e: Exception) {
+                            errorMessage = e.message ?: "Error al actualizar consumos"
+                        } finally {
+                            isRefreshing = false
+                        }
+                    }
+                }
+
+                LaunchedEffect(isLoggedIn) {
+                    if (isLoggedIn) {
+                        refreshLines()
+                    }
+                }
+
+                if (!isLoggedIn || showQuickWebView) {
+                    LoginWebViewScreen(
+                        onLoginSuccess = { cookies ->
+                            sessionManager.saveCookies(cookies)
+                            isLoggedIn = true
+                            showQuickWebView = false
+                        }
+                    )
+                } else {
+                    DashboardScreen(
+                        lines = lines,
+                        isRefreshing = isRefreshing,
+                        errorMessage = errorMessage,
+                        onRefresh = { refreshLines() },
+                        onRechargeClick = { line -> rechargeTarget = line },
+                        onOpenQuickWebView = { showQuickWebView = true },
+                        onLogout = {
+                            sessionManager.clearSession()
+                            lines = emptyList()
+                            isLoggedIn = false
+                        }
+                    )
+
+                    rechargeTarget?.let { target ->
+                        RechargeSheet(
+                            line = target,
+                            isSubmitting = isSubmittingRecharge,
+                            onDismiss = { rechargeTarget = null },
+                            onConfirmRecharge = { amount ->
+                                scope.launch {
+                                    isSubmittingRecharge = true
+                                    val result = apiClient.rechargeLine(target.lineNumber, amount)
+                                    isSubmittingRecharge = false
+                                    result.onSuccess { msg ->
+                                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                                        rechargeTarget = null
+                                        refreshLines()
+                                    }.onFailure { err ->
+                                        if (err is SessionExpiredException) {
+                                            sessionManager.clearSession()
+                                            rechargeTarget = null
+                                            isLoggedIn = false
+                                        } else {
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                err.message ?: "Error al recargar",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
