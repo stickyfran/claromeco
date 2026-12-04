@@ -1,9 +1,12 @@
 package com.miclaro.manager
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import android.webkit.CookieManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.miclaro.manager.data.ClaroApiClient
 import com.miclaro.manager.data.ClaroLine
+import com.miclaro.manager.data.ClaroSyncWorker
 import com.miclaro.manager.data.SessionExpiredException
 import com.miclaro.manager.data.SessionManager
 import com.miclaro.manager.ui.DashboardScreen
@@ -21,11 +25,21 @@ import com.miclaro.manager.ui.PacksCatalogSheet
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    private val notifPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
         val sessionManager = SessionManager(applicationContext)
         val apiClient = ClaroApiClient(sessionManager)
+        ClaroSyncWorker.schedule(applicationContext)
 
         setContent {
             MaterialTheme {
@@ -35,7 +49,7 @@ class MainActivity : ComponentActivity() {
                 var isAutoRelogging by remember { mutableStateOf(false) }
                 var isDarkMode by remember { mutableStateOf(sessionManager.isDarkMode()) }
                 var lineOrder by remember { mutableStateOf(sessionManager.getLineOrder()) }
-                var lines by remember { mutableStateOf<List<ClaroLine>>(emptyList()) }
+                var lines by remember { mutableStateOf(sessionManager.getCachedLines()) }
                 var isRefreshing by remember { mutableStateOf(false) }
                 var errorMessage by remember { mutableStateOf<String?>(null) }
                 var packsTarget by remember { mutableStateOf<ClaroLine?>(null) }
@@ -47,7 +61,7 @@ class MainActivity : ComponentActivity() {
                         isRefreshing = true
                         errorMessage = null
                         try {
-                            lines = apiClient.fetchLinesAndConsumptions()
+                            lines = apiClient.fetchLinesAndConsumptions(forceCatalog = false)
                             needsRelogin = false
                         } catch (_: SessionExpiredException) {
                             if (sessionManager.hasCredentials()) {
@@ -143,6 +157,7 @@ class MainActivity : ComponentActivity() {
                             CookieManager.getInstance().removeAllCookies(null)
                             CookieManager.getInstance().flush()
                             sessionManager.clearAllOnLogout()
+                            sessionManager.saveCachedLines(emptyList())
                             lines = emptyList()
                             needsRelogin = false
                             isAutoRelogging = false

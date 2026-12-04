@@ -98,9 +98,12 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         }
     }
 
-    suspend fun fetchLinesAndConsumptions(): List<ClaroLine> = withContext(Dispatchers.IO) {
+    suspend fun fetchLinesAndConsumptions(forceCatalog: Boolean = false): List<ClaroLine> = withContext(Dispatchers.IO) {
         callLog.clear()
         val now = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+        val cachedByLine = sessionManager.getCachedLines().associateBy { it.lineNumber }
+        val catalogExpired = (System.currentTimeMillis() - sessionManager.getLastCatalogSyncMs()) > 6 * 60 * 60 * 1000L
+        val shouldFetchCatalog = forceCatalog || catalogExpired || cachedByLine.values.all { it.availablePacks.isEmpty() }
 
         // 1. Validate session against /marco/back/usuario/detalle
         val detalleJson = getJson(
@@ -222,8 +225,12 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                 }
             }
 
-            // 6. Full pack catalog via simple.claro.com.ar SSO handoff + recommended fallback
-            val availablePacks = fetchAvailablePacksForLine(billNumber)
+            // 6. Full pack catalog (cached for 6h to keep refreshes fast & battery-efficient)
+            val availablePacks = if (shouldFetchCatalog) {
+                fetchAvailablePacksForLine(billNumber)
+            } else {
+                cachedByLine[billNumber]?.availablePacks.orEmpty()
+            }
 
             lines.add(
                 ClaroLine(
@@ -239,6 +246,13 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                     lastUpdated = now
                 )
             )
+        }
+
+        if (shouldFetchCatalog && lines.any { it.availablePacks.isNotEmpty() }) {
+            sessionManager.setLastCatalogSyncMs(System.currentTimeMillis())
+        }
+        if (lines.isNotEmpty()) {
+            sessionManager.saveCachedLines(lines)
         }
 
         lines
