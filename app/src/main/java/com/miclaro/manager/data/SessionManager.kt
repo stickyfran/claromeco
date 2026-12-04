@@ -183,6 +183,9 @@ class SessionManager(context: Context) {
                             put("cashbackText", a.cashbackText ?: "")
                             put("canBuyWithCredit", a.canBuyWithCredit)
                             put("family", a.family)
+                            put("isEpic", a.isEpic)
+                            put("hasRoaming", a.hasRoaming)
+                            put("extraDetails", a.extraDetails ?: "")
                         })
                     }
                 })
@@ -240,7 +243,10 @@ class SessionManager(context: Context) {
                             priceText = a.optString("priceText"),
                             cashbackText = a.optString("cashbackText").takeIf { it.isNotBlank() },
                             canBuyWithCredit = a.optBoolean("canBuyWithCredit", false),
-                            family = a.optString("family", "INTERNET")
+                            family = a.optString("family", "INTERNET"),
+                            isEpic = a.optBoolean("isEpic", false),
+                            hasRoaming = a.optBoolean("hasRoaming", false),
+                            extraDetails = a.optString("extraDetails").takeIf { it.isNotBlank() }
                         )
                     )
                 }

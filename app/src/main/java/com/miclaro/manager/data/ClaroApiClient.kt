@@ -336,6 +336,26 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             val cbPct = p.optString("cashbackPercentageToShow").takeIf { it.isNotBlank() && it != "null" }
             val canCredit = p.optBoolean("canBeBoughtWithCredit", false)
             val family = p.optString("packageFamily", defaultFamily)
+            val isEpic = p.optBoolean("isEpicPack", false)
+            val hasRoaming = p.optBoolean("hasRoamingIncluded", false)
+            val extraList = mutableListOf<String>()
+            listOf("subDescription", "additionalDescription", "clarification", "detail", "subtitle").forEach { key ->
+                val v = p.optString(key).takeIf { it.isNotBlank() && it != "null" }
+                if (v != null) extraList.add(v)
+            }
+            val benefitsArr = p.optJSONArray("benefits")
+            if (benefitsArr != null) {
+                for (b in 0 until benefitsArr.length()) {
+                    val bObj = benefitsArr.optJSONObject(b)
+                    val bDesc = bObj?.optString("description")?.takeIf { it.isNotBlank() && it != "null" }
+                        ?: benefitsArr.optString(b).takeIf { it.isNotBlank() && it != "null" && !it.startsWith("{") }
+                    if (bDesc != null) extraList.add(bDesc)
+                }
+            }
+            if (isEpic && extraList.none { it.contains("exclusiv", true) }) {
+                extraList.add("Incluye GB exclusivos de redes/apps")
+            }
+
             list.add(
                 AvailablePack(
                     packId = packId,
@@ -343,7 +363,10 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                     priceText = priceText,
                     cashbackText = if (hasCashback && cbPct != null) "$cbPct% cashback" else null,
                     canBuyWithCredit = canCredit,
-                    family = family
+                    family = family,
+                    isEpic = isEpic,
+                    hasRoaming = hasRoaming,
+                    extraDetails = extraList.distinct().joinToString(" • ").takeIf { it.isNotBlank() }
                 )
             )
         }

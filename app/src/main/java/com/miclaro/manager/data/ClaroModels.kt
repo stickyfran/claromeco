@@ -40,7 +40,10 @@ data class AvailablePack(
     val priceText: String,
     val cashbackText: String? = null,
     val canBuyWithCredit: Boolean = false,
-    val family: String = "INTERNET"
+    val family: String = "INTERNET",
+    val isEpic: Boolean = false,
+    val hasRoaming: Boolean = false,
+    val extraDetails: String? = null
 )
 
 data class LineAlert(

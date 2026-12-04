@@ -134,10 +134,25 @@ fun PacksCatalogSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                     Text(
-                                        text = pack.description,
+                                        text = buildString {
+                                            if (pack.isEpic) append("ÉPICO • ")
+                                            append(pack.description)
+                                        },
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.SemiBold
                                     )
+                                    val subTags = buildList {
+                                        if (pack.hasRoaming) add("Roaming incluido")
+                                        if (!pack.extraDetails.isNullOrBlank()) add(pack.extraDetails)
+                                    }.joinToString(" • ")
+                                    if (subTags.isNotBlank()) {
+                                        Text(
+                                            text = subTags,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF0284C7),
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
                                     Text(
                                         text = buildString {
                                             append(pack.priceText)
