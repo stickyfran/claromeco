@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
                 var rechargeTarget by remember { mutableStateOf<ClaroLine?>(null) }
                 var isSubmittingRecharge by remember { mutableStateOf(false) }
                 var showQuickWebView by remember { mutableStateOf(false) }
+                var quickWebViewUrl by remember { mutableStateOf(ClaroApiClient.HOME_URL) }
 
                 fun refreshLines() {
                     scope.launch {
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
                 if (!isLoggedIn || showQuickWebView) {
                     LoginWebViewScreen(
                         sessionManager = sessionManager,
+                        initialUrl = if (showQuickWebView) quickWebViewUrl else ClaroApiClient.HOME_URL,
                         isQuickWebView = showQuickWebView,
                         onCloseQuickWebView = {
                             showQuickWebView = false
@@ -84,8 +86,14 @@ class MainActivity : ComponentActivity() {
                         diagnosticText = apiClient.getDiagnosticSummary(),
                         onRefresh = { refreshLines() },
                         onRechargeClick = { line -> rechargeTarget = line },
-                        onBuyPacksClick = { showQuickWebView = true },
-                        onOpenQuickWebView = { showQuickWebView = true },
+                        onBuyPacksClick = {
+                            quickWebViewUrl = ClaroApiClient.PACKS_URL
+                            showQuickWebView = true
+                        },
+                        onOpenQuickWebView = {
+                            quickWebViewUrl = ClaroApiClient.HOME_URL
+                            showQuickWebView = true
+                        },
                         onLogout = {
                             CookieManager.getInstance().removeAllCookies(null)
                             CookieManager.getInstance().flush()

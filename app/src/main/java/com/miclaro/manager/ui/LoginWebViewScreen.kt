@@ -1,11 +1,14 @@
 package com.miclaro.manager.ui
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
@@ -40,38 +43,52 @@ import com.miclaro.manager.data.SessionManager
 @Composable
 fun LoginWebViewScreen(
     sessionManager: SessionManager,
+    initialUrl: String = ClaroApiClient.HOME_URL,
     isQuickWebView: Boolean = false,
     onCloseQuickWebView: () -> Unit = {},
     onLoginSuccess: (String) -> Unit
 ) {
     var isLoading by remember { mutableStateOf(true) }
     var captured by remember { mutableStateOf(false) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     fun finishAndCapture() {
         val cookieManager = CookieManager.getInstance()
         cookieManager.flush()
         val cookies = cookieManager.getCookie(ClaroApiClient.BASE_URL)
-        webViewRef?.evaluateJavascript("document.body ? document.body.innerText : ''") { raw ->
-            val cleaned = raw?.trim('"')
-                ?.replace("\\n", "\n")
-                ?.replace("\\\"", "\"")
-                .orEmpty()
-            if (cleaned.isNotBlank()) {
-                sessionManager.saveDomSnapshot(cleaned)
-            }
-            if (!cookies.isNullOrBlank()) {
-                if (isQuickWebView) {
-                    sessionManager.saveCookies(cookies)
-                    onCloseQuickWebView()
-                } else if (!captured) {
-                    captured = true
-                    onLoginSuccess(cookies)
+        val wv = webViewHolder[0]
+        if (wv != null) {
+            wv.evaluateJavascript("document.body ? document.body.innerText : ''") { raw ->
+                val cleaned = raw?.trim('"')
+                    ?.replace("\\n", "\n")
+                    ?.replace("\\\"", "\"")
+                    .orEmpty()
+                if (cleaned.isNotBlank()) {
+                    sessionManager.saveDomSnapshot(cleaned)
                 }
-            } else if (isQuickWebView) {
-                onCloseQuickWebView()
+                if (!cookies.isNullOrBlank()) {
+                    if (isQuickWebView) {
+                        sessionManager.saveCookies(cookies)
+                        onCloseQuickWebView()
+                    } else if (!captured) {
+                        captured = true
+                        onLoginSuccess(cookies)
+                    }
+                } else if (isQuickWebView) {
+                    onCloseQuickWebView()
+                }
             }
+        } else if (!cookies.isNullOrBlank()) {
+            if (isQuickWebView) {
+                sessionManager.saveCookies(cookies)
+                onCloseQuickWebView()
+            } else if (!captured) {
+                captured = true
+                onLoginSuccess(cookies)
+            }
+        } else if (isQuickWebView) {
+            onCloseQuickWebView()
         }
     }
 
@@ -79,7 +96,13 @@ fun LoginWebViewScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (isQuickWebView) "Mi Claro Web" else "Iniciar sesión en Mi Claro")
+                    Text(
+                        when {
+                            initialUrl.contains("simple.claro.com.ar") -> "Packs y Recargas Claro"
+                            isQuickWebView -> "Mi Claro Web"
+                            else -> "Iniciar sesión en Mi Claro"
+                        }
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color(0xFFDA291C),
@@ -117,11 +140,19 @@ fun LoginWebViewScreen(
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
-                        CookieManager.getInstance().setAcceptCookie(true)
+                        val cm = CookieManager.getInstance()
+                        cm.setAcceptCookie(true)
                         WebView(context).apply {
-                            webViewRef = this
+                            webViewHolder[0] = this
+                            cm.setAcceptThirdPartyCookies(this, true)
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.databaseEnabled = true
+                            settings.javaScriptCanOpenWindowsAutomatically = true
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            webChromeClient = WebChromeClient()
 
                             addJavascriptInterface(
                                 object {
@@ -161,12 +192,9 @@ fun LoginWebViewScreen(
                                 override fun onPageStarted(
                                     view: WebView?,
                                     url: String?,
-                                    favicon: android.graphics.Bitmap?
+                                    favicon: Bitmap?
                                 ) {
                                     isLoading = true
-                                    if (url != null && url.startsWith(ClaroApiClient.BASE_URL)) {
-                                        injectClaroBridge(view)
-                                    }
                                 }
 
                                 override fun onPageFinished(view: WebView?, url: String?) {
@@ -175,7 +203,6 @@ fun LoginWebViewScreen(
                                         injectClaroBridge(view)
                                     }
 
-                                    // Only auto-advance once the user has selected a line (not on /elegirservicio)
                                     if (!isQuickWebView && !captured && url != null &&
                                         url.startsWith(ClaroApiClient.HOME_URL) &&
                                         !url.contains("elegirservicio")
@@ -195,7 +222,7 @@ fun LoginWebViewScreen(
                                     }
                                 }
                             }
-                            loadUrl(ClaroApiClient.HOME_URL)
+                            loadUrl(initialUrl)
                         }
                     }
                 )
