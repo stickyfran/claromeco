@@ -15,9 +15,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCard
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AssistChip
@@ -50,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.miclaro.manager.data.ActivePack
@@ -70,10 +74,12 @@ fun DashboardScreen(
     diagnosticText: String,
     onRefresh: () -> Unit,
     onRechargeClick: (ClaroLine) -> Unit,
+    onBuyPacksClick: (ClaroLine) -> Unit,
     onOpenQuickWebView: () -> Unit,
     onLogout: () -> Unit
 ) {
     var showDiagnostic by remember { mutableStateOf(false) }
+    val clipboardManager = LocalClipboardManager.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -84,6 +90,9 @@ fun DashboardScreen(
                     actionIconContentColor = Color.White
                 ),
                 actions = {
+                    IconButton(onClick = { showDiagnostic = true }) {
+                        Icon(Icons.Default.BugReport, contentDescription = "Ver diagnóstico")
+                    }
                     IconButton(onClick = onOpenQuickWebView) {
                         Icon(Icons.Default.Language, contentDescription = "Abrir web Mi Claro")
                     }
@@ -159,6 +168,7 @@ fun DashboardScreen(
                             line = line,
                             alerts = evaluateLineAlerts(line),
                             onRefresh = onRefresh,
+                            onBuyPacks = { onBuyPacksClick(line) },
                             onRecharge = { onRechargeClick(line) }
                         )
                     }
@@ -177,6 +187,13 @@ fun DashboardScreen(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 )
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    clipboardManager.setText(AnnotatedString(diagnosticText))
+                }) {
+                    Text("Copiar todo")
+                }
             },
             confirmButton = {
                 TextButton(onClick = { showDiagnostic = false }) {
@@ -226,6 +243,7 @@ private fun LineCard(
     line: ClaroLine,
     alerts: List<LineAlert>,
     onRefresh: () -> Unit,
+    onBuyPacks: () -> Unit,
     onRecharge: () -> Unit
 ) {
     Card(
@@ -327,11 +345,11 @@ private fun LineCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = onBuyPacks) {
+                        Icon(Icons.Default.ShoppingBag, contentDescription = null)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Refresh")
+                        Text("Packs")
                     }
                     Button(
                         onClick = onRecharge,

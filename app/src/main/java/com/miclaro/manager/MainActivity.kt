@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
                         diagnosticText = apiClient.getDiagnosticSummary(),
                         onRefresh = { refreshLines() },
                         onRechargeClick = { line -> rechargeTarget = line },
+                        onBuyPacksClick = { showQuickWebView = true },
                         onOpenQuickWebView = { showQuickWebView = true },
                         onLogout = {
                             CookieManager.getInstance().removeAllCookies(null)
