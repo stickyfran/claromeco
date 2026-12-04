@@ -347,8 +347,14 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         for (i in 0 until arr.length()) {
             val pkg = arr.optJSONObject(i) ?: continue
             val additional = pkg.optJSONObject("additionalInfo")
-            val title = additional?.optString("description")?.takeIf { it.isNotBlank() && it != "null" }
+            val rawTitle = additional?.optString("description")?.takeIf { it.isNotBlank() && it != "null" }
                 ?: pkg.optString("title", "Pack")
+            val title = when (rawTitle) {
+                "PACKS_VOICE_MIX_PLUS" -> "Llamadas Ilimitadas"
+                "PACKS_DATA_DAILY" -> "Internet por día"
+                "PACKS_DATA_ADD_BENEFITS_NIGHT" -> "Noches Libres"
+                else -> rawTitle
+            }
             val pct = pkg.optString("availablePercentage", "0").toFloatOrNull()?.div(100f)?.coerceIn(0f, 1f) ?: 0f
             val avail = pkg.optString("available").takeIf { it.isNotBlank() && it != "null" }
             val availUnit = pkg.optString("availableUnit", "")
