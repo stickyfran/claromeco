@@ -75,6 +75,7 @@ fun DashboardScreen(
     onRefresh: () -> Unit,
     onRechargeClick: (ClaroLine) -> Unit,
     onBuyPacksClick: (ClaroLine) -> Unit,
+    onBuyRecommendedPackClick: (String) -> Unit,
     onOpenQuickWebView: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -169,6 +170,7 @@ fun DashboardScreen(
                             alerts = evaluateLineAlerts(line),
                             onRefresh = onRefresh,
                             onBuyPacks = { onBuyPacksClick(line) },
+                            onBuyRecommendedPack = onBuyRecommendedPackClick,
                             onRecharge = { onRechargeClick(line) }
                         )
                     }
@@ -244,6 +246,7 @@ private fun LineCard(
     alerts: List<LineAlert>,
     onRefresh: () -> Unit,
     onBuyPacks: () -> Unit,
+    onBuyRecommendedPack: (String) -> Unit,
     onRecharge: () -> Unit
 ) {
     Card(
@@ -270,7 +273,11 @@ private fun LineCard(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "${line.lineNumber} • ${line.planName}",
+                            text = buildString {
+                                append(line.lineNumber)
+                                if (line.planName.isNotBlank()) append(" • ${line.planName}")
+                                if (line.balanceExpiration.isNotBlank()) append(" • Saldo vence ${line.balanceExpiration}")
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -323,7 +330,7 @@ private fun LineCard(
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Packs activos",
+                    text = "Packs y beneficios",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -331,6 +338,32 @@ private fun LineCard(
                 line.activePacks.forEach { pack ->
                     PackRow(pack)
                     Spacer(modifier = Modifier.height(6.dp))
+                }
+            }
+
+            if (line.recommendedPacks.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Packs recomendados para comprar",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                line.recommendedPacks.take(3).forEach { rec ->
+                    OutlinedButton(
+                        onClick = { onBuyRecommendedPack(rec.packId) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = buildString {
+                                append("${rec.description} • ${rec.priceText}")
+                                if (!rec.cashbackText.isNullOrBlank()) append(" (${rec.cashbackText})")
+                            }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
             }
 
@@ -401,9 +434,16 @@ private fun PackRow(pack: ActivePack) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(pack.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Text(
-                text = "${pack.remaining} • Vence ${pack.expiresAt}",
+                text = if (pack.isInactive) "${pack.name} (Inactivo)" else pack.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = buildString {
+                    append(pack.remaining)
+                    if (pack.expiresAt.isNotBlank()) append(" • Vence ${pack.expiresAt}")
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -412,7 +452,7 @@ private fun PackRow(pack: ActivePack) {
         LinearProgressIndicator(
             progress = { pack.progress },
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFDA291C)
+            color = if (pack.isInactive) Color.Gray else Color(0xFFDA291C)
         )
     }
 }
@@ -468,17 +508,20 @@ private fun evaluateLineAlerts(line: ClaroLine): List<LineAlert> {
 }
 
 private fun isExpiringSoon(expiresAt: String): Boolean {
+    if (expiresAt.isBlank()) return false
     val lower = expiresAt.lowercase()
     if (lower.contains("hoy") || lower.contains("mañana") || lower.contains("hs") || lower.contains("hora")) {
         return true
     }
+    val datePart = expiresAt.trim().substringBefore(" ").take(10)
     val formatters = listOf(
+        DateTimeFormatter.ofPattern("dd/MM/yy"),
         DateTimeFormatter.ofPattern("dd/MM/yyyy"),
         DateTimeFormatter.ofPattern("yyyy-MM-dd")
     )
     for (fmt in formatters) {
         try {
-            val date = LocalDate.parse(expiresAt.trim().take(10), fmt)
+            val date = LocalDate.parse(datePart, fmt)
             val days = ChronoUnit.DAYS.between(LocalDate.now(), date)
             if (days in 0..2) return true
         } catch (_: Exception) {

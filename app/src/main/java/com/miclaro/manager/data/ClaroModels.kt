@@ -5,9 +5,11 @@ data class ClaroLine(
     val alias: String,
     val planName: String,
     val balance: String,
+    val balanceExpiration: String = "",
     val status: String,
     val consumptions: List<ConsumptionItem>,
     val activePacks: List<ActivePack>,
+    val recommendedPacks: List<RecommendedPack> = emptyList(),
     val lastUpdated: String
 )
 
@@ -28,7 +30,15 @@ data class ActivePack(
     val name: String,
     val remaining: String,
     val expiresAt: String,
-    val progress: Float
+    val progress: Float,
+    val isInactive: Boolean = false
+)
+
+data class RecommendedPack(
+    val packId: String,
+    val description: String,
+    val priceText: String,
+    val cashbackText: String? = null
 )
 
 data class LineAlert(

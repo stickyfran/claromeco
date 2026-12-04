@@ -204,21 +204,14 @@ fun LoginWebViewScreen(
                                     }
 
                                     if (!isQuickWebView && !captured && url != null &&
-                                        url.startsWith(ClaroApiClient.HOME_URL) &&
-                                        !url.contains("elegirservicio")
+                                        url.startsWith(ClaroApiClient.BASE_URL) &&
+                                        (url.contains("/home") || url.contains("/elegirservicio"))
                                     ) {
                                         mainHandler.postDelayed({
                                             if (!captured) {
-                                                view?.evaluateJavascript(
-                                                    "document.body ? document.body.innerText : ''"
-                                                ) { raw ->
-                                                    val txt = raw.orEmpty()
-                                                    if (!txt.contains("Qué servicio querés consultar")) {
-                                                        finishAndCapture()
-                                                    }
-                                                }
+                                                finishAndCapture()
                                             }
-                                        }, 4500L)
+                                        }, 1500L)
                                     }
                                 }
                             }

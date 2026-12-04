@@ -85,9 +85,16 @@ class MainActivity : ComponentActivity() {
                         errorMessage = errorMessage,
                         diagnosticText = apiClient.getDiagnosticSummary(),
                         onRefresh = { refreshLines() },
-                        onRechargeClick = { line -> rechargeTarget = line },
+                        onRechargeClick = {
+                            quickWebViewUrl = ClaroApiClient.RECHARGE_URL
+                            showQuickWebView = true
+                        },
                         onBuyPacksClick = {
                             quickWebViewUrl = ClaroApiClient.PACKS_URL
+                            showQuickWebView = true
+                        },
+                        onBuyRecommendedPackClick = { packId ->
+                            quickWebViewUrl = ClaroApiClient.buyPackUrl(packId)
                             showQuickWebView = true
                         },
                         onOpenQuickWebView = {
