@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 var lineOrder by remember { mutableStateOf(sessionManager.getLineOrder()) }
+                var primaryPhoneLine by remember { mutableStateOf(sessionManager.getPrimaryPhoneLine()) }
                 var lines by remember { mutableStateOf(sessionManager.getCachedLines()) }
                 var isRefreshing by remember { mutableStateOf(false) }
                 var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -130,12 +131,18 @@ class MainActivity : ComponentActivity() {
                         needsRelogin = needsRelogin,
                         isDarkMode = isDarkMode,
                         lineOrder = lineOrder,
+                        primaryPhoneLine = primaryPhoneLine,
                         errorMessage = errorMessage,
                         diagnosticText = apiClient.getDiagnosticSummary(),
                         onToggleDarkMode = {
                             val next = !isDarkMode
                             isDarkMode = next
                             sessionManager.setDarkMode(next)
+                        },
+                        onTogglePrimaryLine = { lineNumber ->
+                            val next = if (primaryPhoneLine == lineNumber) null else lineNumber
+                            primaryPhoneLine = next
+                            sessionManager.savePrimaryPhoneLine(next)
                         },
                         onMoveLine = { lineNumber, delta ->
                             val current = if (lineOrder.isEmpty()) {

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Sms
@@ -134,10 +135,12 @@ fun DashboardScreen(
     needsRelogin: Boolean,
     isDarkMode: Boolean,
     lineOrder: List<String>,
+    primaryPhoneLine: String?,
     errorMessage: String?,
     diagnosticText: String,
     onToggleDarkMode: () -> Unit,
     onMoveLine: (String, Int) -> Unit,
+    onTogglePrimaryLine: (String) -> Unit,
     onRefresh: () -> Unit,
     onReloginClick: () -> Unit,
     onRechargeClick: (ClaroLine) -> Unit,
@@ -274,8 +277,10 @@ fun DashboardScreen(
                         LineCard(
                             line = line,
                             palette = palette,
+                            isPrimaryPhone = line.lineNumber == primaryPhoneLine,
                             canMoveUp = index > 0,
                             canMoveDown = index < sortedLines.lastIndex,
+                            onTogglePrimary = { onTogglePrimaryLine(line.lineNumber) },
                             onMoveUp = { onMoveLine(line.lineNumber, -1) },
                             onMoveDown = { onMoveLine(line.lineNumber, 1) },
                             onSetAlarm = { title, exp -> alarmTarget = title to exp },
@@ -384,8 +389,10 @@ private fun ReloginBanner(palette: AppPalette, onReloginClick: () -> Unit) {
 private fun LineCard(
     line: ClaroLine,
     palette: AppPalette,
+    isPrimaryPhone: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
+    onTogglePrimary: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onSetAlarm: (String, String) -> Unit,
@@ -398,7 +405,10 @@ private fun LineCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = palette.cardBg),
-        border = BorderStroke(1.dp, palette.border),
+        border = BorderStroke(
+            width = if (isPrimaryPhone) 1.5.dp else 1.dp,
+            color = if (isPrimaryPhone) palette.cyan.copy(alpha = 0.7f) else palette.border
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -427,12 +437,29 @@ private fun LineCard(
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
-                        Text(
-                            text = line.alias,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.textPrimary
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = line.alias,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary
+                            )
+                            if (isPrimaryPhone) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Surface(
+                                    color = palette.cyan.copy(alpha = 0.15f),
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = "ESTE TEL.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.cyan,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             text = "${line.lineNumber} • ${line.planName}",
                             style = MaterialTheme.typography.bodySmall,
@@ -442,6 +469,14 @@ private fun LineCard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onTogglePrimary, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Default.PhoneAndroid,
+                            contentDescription = "Marcar como línea principal de este teléfono",
+                            tint = if (isPrimaryPhone) palette.cyan else palette.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     if (canMoveUp) {
                         IconButton(onClick = onMoveUp, modifier = Modifier.size(32.dp)) {
                             Icon(

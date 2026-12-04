@@ -42,8 +42,14 @@ class ClaroSyncWorker(
         return try {
             val apiClient = ClaroApiClient(sessionManager)
             val lines = apiClient.fetchLinesAndConsumptions(forceCatalog = false)
+            val primaryLine = sessionManager.getPrimaryPhoneLine()
+            val targetLines = if (!primaryLine.isNullOrBlank()) {
+                lines.filter { it.lineNumber == primaryLine }
+            } else {
+                lines
+            }
 
-            lines.forEach { line ->
+            targetLines.forEach { line ->
                 checkLowMegas(sessionManager, line)
                 checkExpiringSoon(sessionManager, line)
             }

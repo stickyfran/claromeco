@@ -124,6 +124,16 @@ class SessionManager(context: Context) {
         return raw.split(",").filter { it.isNotBlank() }
     }
 
+    fun savePrimaryPhoneLine(lineNumber: String?) {
+        if (lineNumber.isNullOrBlank()) {
+            prefs.edit().remove(KEY_PRIMARY_PHONE_LINE).apply()
+        } else {
+            prefs.edit().putString(KEY_PRIMARY_PHONE_LINE, lineNumber).apply()
+        }
+    }
+
+    fun getPrimaryPhoneLine(): String? = prefs.getString(KEY_PRIMARY_PHONE_LINE, null)
+
     fun setDarkMode(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_DARK_MODE, enabled).apply()
     }
@@ -280,6 +290,7 @@ class SessionManager(context: Context) {
         private const val KEY_USERNAME = "saved_username"
         private const val KEY_PASSWORD = "saved_password"
         private const val KEY_LINE_ORDER = "line_order"
+        private const val KEY_PRIMARY_PHONE_LINE = "primary_phone_line"
         private const val KEY_DARK_MODE = "dark_mode"
         private const val KEY_STRUCTURED_LINES = "structured_lines_cache"
         private const val KEY_CATALOG_SYNC_MS = "catalog_sync_ms"
