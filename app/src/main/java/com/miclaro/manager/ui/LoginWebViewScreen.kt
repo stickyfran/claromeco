@@ -158,79 +158,40 @@ fun LoginWebViewScreen(
                                     return false
                                 }
 
+                                override fun onPageStarted(
+                                    view: WebView?,
+                                    url: String?,
+                                    favicon: android.graphics.Bitmap?
+                                ) {
+                                    isLoading = true
+                                    if (url != null && url.startsWith(ClaroApiClient.BASE_URL)) {
+                                        injectClaroBridge(view)
+                                    }
+                                }
+
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     isLoading = false
                                     if (url != null && url.startsWith(ClaroApiClient.BASE_URL)) {
-                                        view?.evaluateJavascript(
-                                            """
-                                            (function() {
-                                                if (!window.__claroHooked) {
-                                                    window.__claroHooked = true;
-                                                    const origFetch = window.fetch;
-                                                    window.fetch = async function(...args) {
-                                                        try {
-                                                            const init = args[1] || {};
-                                                            const hdrs = init.headers || {};
-                                                            const auth = hdrs['Authorization'] || hdrs['authorization'];
-                                                            if (auth) window.ClaroBridge?.onBearerToken(auth);
-                                                        } catch(e) {}
-                                                        const resp = await origFetch.apply(this, args);
-                                                        try {
-                                                            const clone = resp.clone();
-                                                            const u = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
-                                                            clone.text().then(t => {
-                                                                if (t && (t.trim().startsWith('{') || t.trim().startsWith('['))) {
-                                                                    window.ClaroBridge?.onApiResponse(new URL(u, location.origin).href, t);
-                                                                }
-                                                            }).catch(() => {});
-                                                        } catch(e) {}
-                                                        return resp;
-                                                    };
-                                                    const origOpen = XMLHttpRequest.prototype.open;
-                                                    XMLHttpRequest.prototype.open = function(method, u) {
-                                                        this._claroUrl = u;
-                                                        return origOpen.apply(this, arguments);
-                                                    };
-                                                    const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
-                                                    XMLHttpRequest.prototype.setRequestHeader = function(k, v) {
-                                                        if (k && k.toLowerCase() === 'authorization') {
-                                                            window.ClaroBridge?.onBearerToken(v);
-                                                        }
-                                                        return origSetHeader.apply(this, arguments);
-                                                    };
-                                                    const origSend = XMLHttpRequest.prototype.send;
-                                                    XMLHttpRequest.prototype.send = function() {
-                                                        this.addEventListener('load', function() {
-                                                            try {
-                                                                const t = this.responseText;
-                                                                if (t && (t.trim().startsWith('{') || t.trim().startsWith('['))) {
-                                                                    window.ClaroBridge?.onApiResponse(new URL(this._claroUrl, location.origin).href, t);
-                                                                }
-                                                            } catch(e) {}
-                                                        });
-                                                        return origSend.apply(this, arguments);
-                                                    };
-                                                }
-                                                setTimeout(() => {
-                                                    if (document.body) {
-                                                        window.ClaroBridge?.onDomText(document.body.innerText || '');
-                                                    }
-                                                }, 3500);
-                                            })();
-                                            """.trimIndent(),
-                                            null
-                                        )
+                                        injectClaroBridge(view)
                                     }
 
+                                    // Only auto-advance once the user has selected a line (not on /elegirservicio)
                                     if (!isQuickWebView && !captured && url != null &&
-                                        url.startsWith(ClaroApiClient.HOME_URL)
+                                        url.startsWith(ClaroApiClient.HOME_URL) &&
+                                        !url.contains("elegirservicio")
                                     ) {
-                                        // Wait 4s for SPA XHR calls to finish and be captured before leaving WebView
                                         mainHandler.postDelayed({
                                             if (!captured) {
-                                                finishAndCapture()
+                                                view?.evaluateJavascript(
+                                                    "document.body ? document.body.innerText : ''"
+                                                ) { raw ->
+                                                    val txt = raw.orEmpty()
+                                                    if (!txt.contains("Qué servicio querés consultar")) {
+                                                        finishAndCapture()
+                                                    }
+                                                }
                                             }
-                                        }, 4000L)
+                                        }, 4500L)
                                     }
                                 }
                             }
@@ -241,4 +202,66 @@ fun LoginWebViewScreen(
             }
         }
     }
+}
+
+private fun injectClaroBridge(view: WebView?) {
+    view?.evaluateJavascript(
+        """
+        (function() {
+            if (!window.__claroHooked) {
+                window.__claroHooked = true;
+                const origFetch = window.fetch;
+                window.fetch = async function(...args) {
+                    try {
+                        const init = args[1] || {};
+                        const hdrs = init.headers || {};
+                        const auth = hdrs['Authorization'] || hdrs['authorization'];
+                        if (auth) window.ClaroBridge?.onBearerToken(auth);
+                    } catch(e) {}
+                    const resp = await origFetch.apply(this, args);
+                    try {
+                        const clone = resp.clone();
+                        const u = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+                        clone.text().then(t => {
+                            if (t && (t.trim().startsWith('{') || t.trim().startsWith('['))) {
+                                window.ClaroBridge?.onApiResponse(new URL(u, location.origin).href, t);
+                            }
+                        }).catch(() => {});
+                    } catch(e) {}
+                    return resp;
+                };
+                const origOpen = XMLHttpRequest.prototype.open;
+                XMLHttpRequest.prototype.open = function(method, u) {
+                    this._claroUrl = u;
+                    return origOpen.apply(this, arguments);
+                };
+                const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+                XMLHttpRequest.prototype.setRequestHeader = function(k, v) {
+                    if (k && k.toLowerCase() === 'authorization') {
+                        window.ClaroBridge?.onBearerToken(v);
+                    }
+                    return origSetHeader.apply(this, arguments);
+                };
+                const origSend = XMLHttpRequest.prototype.send;
+                XMLHttpRequest.prototype.send = function() {
+                    this.addEventListener('load', function() {
+                        try {
+                            const t = this.responseText;
+                            if (t && (t.trim().startsWith('{') || t.trim().startsWith('['))) {
+                                window.ClaroBridge?.onApiResponse(new URL(this._claroUrl, location.origin).href, t);
+                            }
+                        } catch(e) {}
+                    });
+                    return origSend.apply(this, arguments);
+                };
+            }
+            setTimeout(() => {
+                if (document.body) {
+                    window.ClaroBridge?.onDomText(document.body.innerText || '');
+                }
+            }, 3500);
+        })();
+        """.trimIndent(),
+        null
+    )
 }

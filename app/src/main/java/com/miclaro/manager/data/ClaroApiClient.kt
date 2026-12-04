@@ -64,10 +64,14 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             }
         }
 
-        // 2. Try all discovered API URLs natively with OkHttp
-        val discoveredUrls = sessionManager.getDiscoveredApiUrls()
+        // 2. Always query known Mi Claro backend endpoints + any discovered API URLs
+        val candidateUrls = LinkedHashSet<String>().apply {
+            add("$BASE_URL/marco/back/perfil")
+            add("$BASE_URL/marco/back/usuario/detalle")
+            addAll(sessionManager.getDiscoveredApiUrls())
+        }
         val parsedFromNetwork = mutableListOf<ClaroLine>()
-        for (apiUrl in discoveredUrls) {
+        for (apiUrl in candidateUrls) {
             try {
                 val req = newRequest(apiUrl).build()
                 client.newCall(req).execute().use { resp ->
