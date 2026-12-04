@@ -1,6 +1,7 @@
 package com.miclaro.manager
 
 import android.os.Bundle
+import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -63,6 +64,12 @@ class MainActivity : ComponentActivity() {
 
                 if (!isLoggedIn || showQuickWebView) {
                     LoginWebViewScreen(
+                        sessionManager = sessionManager,
+                        isQuickWebView = showQuickWebView,
+                        onCloseQuickWebView = {
+                            showQuickWebView = false
+                            refreshLines()
+                        },
                         onLoginSuccess = { cookies ->
                             sessionManager.saveCookies(cookies)
                             isLoggedIn = true
@@ -78,6 +85,8 @@ class MainActivity : ComponentActivity() {
                         onRechargeClick = { line -> rechargeTarget = line },
                         onOpenQuickWebView = { showQuickWebView = true },
                         onLogout = {
+                            CookieManager.getInstance().removeAllCookies(null)
+                            CookieManager.getInstance().flush()
                             sessionManager.clearSession()
                             lines = emptyList()
                             isLoggedIn = false
