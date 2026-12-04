@@ -36,6 +36,28 @@ class SessionManager(context: Context) {
 
     fun getBearerToken(): String? = prefs.getString(KEY_BEARER_TOKEN, null)
 
+    fun saveCredentials(username: String, password: String) {
+        if (username.isNotBlank() && password.isNotBlank()) {
+            prefs.edit()
+                .putString(KEY_USERNAME, username)
+                .putString(KEY_PASSWORD, password)
+                .apply()
+        }
+    }
+
+    fun saveUsernameTemp(username: String) {
+        if (username.isNotBlank()) {
+            prefs.edit().putString(KEY_USERNAME, username).apply()
+        }
+    }
+
+    fun getSavedUsername(): String? = prefs.getString(KEY_USERNAME, null)
+
+    fun getSavedPassword(): String? = prefs.getString(KEY_PASSWORD, null)
+
+    fun hasCredentials(): Boolean =
+        !getSavedUsername().isNullOrBlank() && !getSavedPassword().isNullOrBlank()
+
     fun clearSession() {
         prefs.edit()
             .remove(KEY_COOKIES)
@@ -43,6 +65,14 @@ class SessionManager(context: Context) {
             .remove(KEY_CAPTURED_MAP)
             .remove(KEY_DISCOVERED_URLS)
             .remove(KEY_DOM_SNAPSHOT)
+            .apply()
+    }
+
+    fun clearAllOnLogout() {
+        clearSession()
+        prefs.edit()
+            .remove(KEY_USERNAME)
+            .remove(KEY_PASSWORD)
             .apply()
     }
 
@@ -89,5 +119,7 @@ class SessionManager(context: Context) {
         private const val KEY_CAPTURED_MAP = "captured_payloads_map"
         private const val KEY_DISCOVERED_URLS = "discovered_api_urls"
         private const val KEY_DOM_SNAPSHOT = "dom_snapshot"
+        private const val KEY_USERNAME = "saved_username"
+        private const val KEY_PASSWORD = "saved_password"
     }
 }

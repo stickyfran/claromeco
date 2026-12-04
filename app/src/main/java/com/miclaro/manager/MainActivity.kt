@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 var isLoggedIn by remember { mutableStateOf(sessionManager.hasSession()) }
                 var needsRelogin by remember { mutableStateOf(false) }
+                var isAutoRelogging by remember { mutableStateOf(false) }
                 var lines by remember { mutableStateOf<List<ClaroLine>>(emptyList()) }
                 var isRefreshing by remember { mutableStateOf(false) }
                 var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -47,7 +48,15 @@ class MainActivity : ComponentActivity() {
                             lines = apiClient.fetchLinesAndConsumptions()
                             needsRelogin = false
                         } catch (_: SessionExpiredException) {
-                            needsRelogin = true
+                            if (sessionManager.hasCredentials()) {
+                                CookieManager.getInstance().removeAllCookies(null)
+                                CookieManager.getInstance().flush()
+                                sessionManager.clearSession()
+                                isAutoRelogging = true
+                                isLoggedIn = false
+                            } else {
+                                needsRelogin = true
+                            }
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "Error al actualizar consumos"
                         } finally {
@@ -67,6 +76,7 @@ class MainActivity : ComponentActivity() {
                         sessionManager = sessionManager,
                         initialUrl = if (showQuickWebView) quickWebViewUrl else ClaroApiClient.HOME_URL,
                         isQuickWebView = showQuickWebView,
+                        autoRelogin = isAutoRelogging && !showQuickWebView,
                         onCloseQuickWebView = {
                             showQuickWebView = false
                             refreshLines()
@@ -74,6 +84,7 @@ class MainActivity : ComponentActivity() {
                         onLoginSuccess = { cookies ->
                             sessionManager.saveCookies(cookies)
                             needsRelogin = false
+                            isAutoRelogging = false
                             isLoggedIn = true
                             showQuickWebView = false
                         }
@@ -88,6 +99,7 @@ class MainActivity : ComponentActivity() {
                         onRefresh = { refreshLines() },
                         onReloginClick = {
                             sessionManager.clearSession()
+                            isAutoRelogging = sessionManager.hasCredentials()
                             isLoggedIn = false
                         },
                         onRechargeClick = {
@@ -104,9 +116,10 @@ class MainActivity : ComponentActivity() {
                         onLogout = {
                             CookieManager.getInstance().removeAllCookies(null)
                             CookieManager.getInstance().flush()
-                            sessionManager.clearSession()
+                            sessionManager.clearAllOnLogout()
                             lines = emptyList()
                             needsRelogin = false
+                            isAutoRelogging = false
                             isLoggedIn = false
                         }
                     )

@@ -45,6 +45,7 @@ fun LoginWebViewScreen(
     sessionManager: SessionManager,
     initialUrl: String = ClaroApiClient.HOME_URL,
     isQuickWebView: Boolean = false,
+    autoRelogin: Boolean = false,
     onCloseQuickWebView: () -> Unit = {},
     onLoginSuccess: (String) -> Unit
 ) {
@@ -98,6 +99,7 @@ fun LoginWebViewScreen(
                 title = {
                     Text(
                         when {
+                            autoRelogin -> "Renovando sesión automáticamente..."
                             initialUrl.contains("simple.claro.com.ar") -> "Packs y Recargas Claro"
                             isQuickWebView -> "Mi Claro Web"
                             else -> "Iniciar sesión en Mi Claro"
@@ -176,6 +178,19 @@ fun LoginWebViewScreen(
                                             sessionManager.saveDomSnapshot(text)
                                         }
                                     }
+
+                                    @JavascriptInterface
+                                    fun onUsernameSubmitted(username: String) {
+                                        sessionManager.saveUsernameTemp(username)
+                                    }
+
+                                    @JavascriptInterface
+                                    fun onPasswordSubmitted(password: String) {
+                                        val user = sessionManager.getSavedUsername().orEmpty()
+                                        if (user.isNotBlank() && password.isNotBlank()) {
+                                            sessionManager.saveCredentials(user, password)
+                                        }
+                                    }
                                 },
                                 "ClaroBridge"
                             )
@@ -203,6 +218,15 @@ fun LoginWebViewScreen(
                                         injectClaroBridge(view)
                                     }
 
+                                    if (url != null && url.contains("ingreso.claro.com.ar")) {
+                                        injectKeycloakCredentialHook(
+                                            view = view,
+                                            autoRelogin = autoRelogin,
+                                            savedUser = sessionManager.getSavedUsername(),
+                                            savedPass = sessionManager.getSavedPassword()
+                                        )
+                                    }
+
                                     if (!isQuickWebView && !captured && url != null &&
                                         url.startsWith(ClaroApiClient.BASE_URL) &&
                                         (url.contains("/home") || url.contains("/elegirservicio"))
@@ -222,6 +246,48 @@ fun LoginWebViewScreen(
             }
         }
     }
+}
+
+private fun injectKeycloakCredentialHook(
+    view: WebView?,
+    autoRelogin: Boolean,
+    savedUser: String?,
+    savedPass: String?
+) {
+    val safeUser = savedUser.orEmpty().replace("\\", "\\\\").replace("'", "\\'")
+    val safePass = savedPass.orEmpty().replace("\\", "\\\\").replace("'", "\\'")
+    view?.evaluateJavascript(
+        """
+        (function() {
+            const form = document.querySelector('#kc-form-login, form');
+            const uInput = document.querySelector('#username, input[name="username"]');
+            const pInput = document.querySelector('#password, input[name="password"]');
+
+            if (form && !form.__claroCredHooked) {
+                form.__claroCredHooked = true;
+                form.addEventListener('submit', function() {
+                    if (uInput && uInput.value) window.ClaroBridge?.onUsernameSubmitted(uInput.value);
+                    if (pInput && pInput.value) window.ClaroBridge?.onPasswordSubmitted(pInput.value);
+                });
+            }
+
+            if ($autoRelogin) {
+                setTimeout(function() {
+                    if (uInput && '$safeUser') {
+                        uInput.value = '$safeUser';
+                        uInput.dispatchEvent(new Event('input', { bubbles: true }));
+                        if (form) form.submit();
+                    } else if (pInput && '$safePass') {
+                        pInput.value = '$safePass';
+                        pInput.dispatchEvent(new Event('input', { bubbles: true }));
+                        if (form) form.submit();
+                    }
+                }, 400);
+            }
+        })();
+        """.trimIndent(),
+        null
+    )
 }
 
 private fun injectClaroBridge(view: WebView?) {

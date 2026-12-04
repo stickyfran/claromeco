@@ -420,43 +420,12 @@ private fun LineCard(
                 }
             }
 
-            if (line.consumptions.isNotEmpty()) {
+            if (line.consumptions.isNotEmpty() || line.activePacks.isNotEmpty() || line.balance.isNotBlank()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Consumos",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+                FourSummaryBoxes(
+                    line = line,
+                    onSetAlarm = onSetAlarm
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                line.consumptions.forEach { item ->
-                    ConsumptionRow(item)
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-            }
-
-            if (line.activePacks.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Packs y beneficios (tocá 🔔 para alarma)",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                line.activePacks.forEach { pack ->
-                    PackRow(
-                        pack = pack,
-                        onSetAlarm = {
-                            if (pack.expiresAt.isNotBlank()) {
-                                onSetAlarm("${pack.name} (${line.alias})", pack.expiresAt)
-                            }
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -484,6 +453,157 @@ private fun LineCard(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Recargar")
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FourSummaryBoxes(
+    line: ClaroLine,
+    onSetAlarm: (String, String) -> Unit
+) {
+    val totalData = line.consumptions.firstOrNull { it.label == "Datos acumulados" }?.remainingText
+        ?: line.consumptions.firstOrNull { it.type == ConsumptionType.DATA }?.remainingText
+        ?: "0 MB"
+    val dataPacks = line.activePacks.filter { pack ->
+        !pack.name.contains("Llamadas", true) &&
+            !pack.name.contains("Voz", true) &&
+            !pack.name.contains("SMS", true) &&
+            !pack.name.contains("WhatsApp", true)
+    }
+    val dataExp = dataPacks.mapNotNull { it.expiresAt.takeIf { d -> d.isNotBlank() } }.firstOrNull().orEmpty()
+
+    val voicePack = line.activePacks.firstOrNull {
+        it.name.contains("Llamadas", true) || it.name.contains("Voz", true) || it.name.contains("VOICE", true)
+    }
+    val smsPack = line.activePacks.firstOrNull {
+        it.name.contains("SMS", true)
+    }
+    val waPack = line.activePacks.firstOrNull {
+        it.name.contains("WhatsApp", true)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Recuadro 1: Megas totales disponibles + desglose
+            SummaryBox(
+                modifier = Modifier.weight(1f),
+                title = "Megas disponibles",
+                value = totalData,
+                details = dataPacks.map { p ->
+                    val tag = if (p.isInactive) " (Inact.)" else ""
+                    "• ${p.remaining} ${p.name}$tag"
+                },
+                expiration = dataExp,
+                onAlarmClick = {
+                    if (dataExp.isNotBlank()) onSetAlarm("Datos ${line.alias}", dataExp)
+                }
+            )
+            // Recuadro 2: Minutos llamada
+            SummaryBox(
+                modifier = Modifier.weight(1f),
+                title = "Minutos llamada",
+                value = voicePack?.remaining ?: "Sin pack",
+                details = if (voicePack != null) listOf("• ${voicePack.name}") else emptyList(),
+                expiration = voicePack?.expiresAt.orEmpty(),
+                onAlarmClick = {
+                    val exp = voicePack?.expiresAt.orEmpty()
+                    if (exp.isNotBlank()) onSetAlarm("Minutos ${line.alias}", exp)
+                }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Recuadro 3: SMS
+            SummaryBox(
+                modifier = Modifier.weight(1f),
+                title = "SMS",
+                value = smsPack?.remaining ?: "Sin pack",
+                details = if (smsPack != null) listOf("• ${smsPack.name}") else emptyList(),
+                expiration = smsPack?.expiresAt.orEmpty(),
+                onAlarmClick = {
+                    val exp = smsPack?.expiresAt.orEmpty()
+                    if (exp.isNotBlank()) onSetAlarm("SMS ${line.alias}", exp)
+                }
+            )
+            // Recuadro 4: Saldo / Beneficios
+            val saldoExp = line.balanceExpiration.ifBlank { waPack?.expiresAt.orEmpty() }
+            SummaryBox(
+                modifier = Modifier.weight(1f),
+                title = "Saldo / Beneficios",
+                value = line.balance,
+                details = if (waPack != null) listOf("• WhatsApp Gratis (${waPack.expiresAt})") else emptyList(),
+                expiration = saldoExp,
+                onAlarmClick = {
+                    if (saldoExp.isNotBlank()) onSetAlarm("Saldo/WhatsApp ${line.alias}", saldoExp)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryBox(
+    modifier: Modifier = Modifier,
+    title: String,
+    value: String,
+    details: List<String>,
+    expiration: String,
+    onAlarmClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFDA291C)
+            )
+            if (details.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                details.take(3).forEach { d ->
+                    Text(
+                        text = d,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            if (expiration.isNotBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { onAlarmClick() }
+                ) {
+                    Icon(
+                        Icons.Default.Alarm,
+                        contentDescription = "Alarma",
+                        tint = Color(0xFFDA291C),
+                        modifier = Modifier.height(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "Vence $expiration",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFDA291C)
+                    )
                 }
             }
         }
