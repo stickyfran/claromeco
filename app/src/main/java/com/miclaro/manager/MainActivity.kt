@@ -222,14 +222,26 @@ class MainActivity : ComponentActivity() {
                             line = target,
                             onDismiss = { packsTarget = null },
                             onBuyPack = { pack ->
+                                val lineNum = target.lineNumber
                                 packsTarget = null
-                                quickWebViewUrl = ClaroApiClient.buyPackUrl(pack.packId)
-                                showQuickWebView = true
+                                scope.launch {
+                                    quickWebViewUrl = apiClient.resolveSsoUrl(
+                                        lineNum,
+                                        "/inicio/compra-pack?packId=${pack.packId}&sessionOrigin=mimoPdc"
+                                    )
+                                    showQuickWebView = true
+                                }
                             },
                             onOpenFullWebCatalog = {
+                                val lineNum = target.lineNumber
                                 packsTarget = null
-                                quickWebViewUrl = ClaroApiClient.PACKS_URL
-                                showQuickWebView = true
+                                scope.launch {
+                                    quickWebViewUrl = apiClient.resolveSsoUrl(
+                                        lineNum,
+                                        "/inicio/?sessionOrigin=mimoPdc"
+                                    )
+                                    showQuickWebView = true
+                                }
                             }
                         )
                     }
@@ -239,14 +251,31 @@ class MainActivity : ComponentActivity() {
                             line = target,
                             onDismiss = { rechargeTarget = null },
                             onSelectRecharge = { _ ->
+                                val lineNum = target.lineNumber
                                 rechargeTarget = null
-                                quickWebViewUrl = ClaroApiClient.RECHARGE_URL
-                                showQuickWebView = true
+                                val claroPayIntent = packageManager.getLaunchIntentForPackage("com.ar.claropay.app")
+                                if (claroPayIntent != null) {
+                                    startActivity(claroPayIntent)
+                                } else {
+                                    scope.launch {
+                                        quickWebViewUrl = apiClient.resolveSsoUrl(
+                                            lineNum,
+                                            "/inicio/fe/recharge-amounts-view?skipLineSelectionPage=true&sessionOrigin=mimoPdc"
+                                        )
+                                        showQuickWebView = true
+                                    }
+                                }
                             },
                             onOpenFullRechargeWeb = {
+                                val lineNum = target.lineNumber
                                 rechargeTarget = null
-                                quickWebViewUrl = ClaroApiClient.RECHARGE_URL
-                                showQuickWebView = true
+                                scope.launch {
+                                    quickWebViewUrl = apiClient.resolveSsoUrl(
+                                        lineNum,
+                                        "/inicio/fe/recharge-amounts-view?skipLineSelectionPage=true&sessionOrigin=mimoPdc"
+                                    )
+                                    showQuickWebView = true
+                                }
                             }
                         )
                     }

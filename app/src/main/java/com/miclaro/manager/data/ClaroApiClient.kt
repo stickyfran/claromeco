@@ -262,6 +262,31 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         lines
     }
 
+    suspend fun resolveSsoUrl(billNumber: String, targetPath: String): String = withContext(Dispatchers.IO) {
+        try {
+            val encodedTarget = URLEncoder.encode(targetPath, "UTF-8")
+            val redirectResp = getJson(
+                "$BASE_URL/portal-de-compras/back/producto/portal/redirect-url?redirectTo=$encodedTarget",
+                mapOf("x-mimo-producto-bn" to billNumber)
+            )
+            val ssoUrl = if (!redirectResp.isNullOrBlank()) {
+                if (redirectResp.trimStart().startsWith("{")) {
+                    JSONObject(redirectResp).optString("url").ifBlank {
+                        JSONObject(redirectResp).optString("redirectUrl")
+                    }
+                } else {
+                    redirectResp.trim().trim('"')
+                }
+            } else null
+
+            if (!ssoUrl.isNullOrBlank() && ssoUrl.startsWith("http")) {
+                return@withContext ssoUrl
+            }
+        } catch (_: Exception) {
+        }
+        "https://simple.claro.com.ar$targetPath"
+    }
+
     private fun fetchAvailablePacksAndRecharges(billNumber: String): Pair<List<AvailablePack>, List<RechargeOffer>> {
         val packMap = linkedMapOf<String, AvailablePack>()
         val rechargeOffers = mutableListOf<RechargeOffer>()

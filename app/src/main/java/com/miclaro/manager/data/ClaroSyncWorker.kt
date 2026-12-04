@@ -55,6 +55,15 @@ class ClaroSyncWorker(
             }
             Result.success()
         } catch (_: SessionExpiredException) {
+            val key = "session_expired"
+            if (!sessionManager.wasNotifiedToday(key)) {
+                sendNotification(
+                    id = 9991,
+                    title = "Sesión de Mi Claro vencida",
+                    body = "Abrí la app para renovar automáticamente la sesión en segundo plano."
+                )
+                sessionManager.markNotifiedToday(key)
+            }
             Result.success()
         } catch (_: Exception) {
             Result.retry()

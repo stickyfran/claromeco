@@ -106,7 +106,7 @@ fun RechargeCatalogSheet(
                                 onClick = { onSelectRecharge(offer) },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
                             ) {
-                                Text("Recargar")
+                                Text("Claro Pay")
                             }
                         }
                     }
@@ -119,7 +119,7 @@ fun RechargeCatalogSheet(
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Abrir otro monto / Préstamo Claro")
+                Text("Recargar por Web / Préstamo Claro")
             }
             Spacer(modifier = Modifier.height(20.dp))
         }
