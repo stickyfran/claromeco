@@ -115,13 +115,12 @@ fun DashboardScreen(
                     }
                 }
             } else {
+                val allAlerts = remember(lines) { lines.flatMap { evaluateLineAlerts(it) } }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    val allAlerts = remember(lines) { lines.flatMap { evaluateLineAlerts(it) } }
-
                     if (allAlerts.isNotEmpty()) {
                         item {
                             SmartAlertsBanner(alerts = allAlerts)
