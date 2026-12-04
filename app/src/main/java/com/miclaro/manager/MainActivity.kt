@@ -9,11 +9,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.miclaro.manager.data.ClaroApiClient
 import com.miclaro.manager.data.ClaroLine
 import com.miclaro.manager.data.ClaroSyncWorker
@@ -48,6 +51,21 @@ class MainActivity : ComponentActivity() {
                 var needsRelogin by remember { mutableStateOf(false) }
                 var isAutoRelogging by remember { mutableStateOf(false) }
                 var isDarkMode by remember { mutableStateOf(sessionManager.isDarkMode()) }
+                val view = LocalView.current
+                SideEffect {
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    if (isDarkMode) {
+                        window.statusBarColor = android.graphics.Color.parseColor("#151820")
+                        window.navigationBarColor = android.graphics.Color.parseColor("#0F1115")
+                        controller.isAppearanceLightStatusBars = false
+                        controller.isAppearanceLightNavigationBars = false
+                    } else {
+                        window.statusBarColor = android.graphics.Color.parseColor("#DA291C")
+                        window.navigationBarColor = android.graphics.Color.parseColor("#F5F6F8")
+                        controller.isAppearanceLightStatusBars = false
+                        controller.isAppearanceLightNavigationBars = true
+                    }
+                }
                 var lineOrder by remember { mutableStateOf(sessionManager.getLineOrder()) }
                 var lines by remember { mutableStateOf(sessionManager.getCachedLines()) }
                 var isRefreshing by remember { mutableStateOf(false) }
