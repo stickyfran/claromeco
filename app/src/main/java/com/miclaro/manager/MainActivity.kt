@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
                 var isLoggedIn by remember { mutableStateOf(sessionManager.hasSession()) }
                 var needsRelogin by remember { mutableStateOf(false) }
                 var isAutoRelogging by remember { mutableStateOf(false) }
+                var isDarkMode by remember { mutableStateOf(sessionManager.isDarkMode()) }
+                var pinnedLine by remember { mutableStateOf(sessionManager.getPinnedLine()) }
                 var lines by remember { mutableStateOf<List<ClaroLine>>(emptyList()) }
                 var isRefreshing by remember { mutableStateOf(false) }
                 var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -94,8 +96,20 @@ class MainActivity : ComponentActivity() {
                         lines = lines,
                         isRefreshing = isRefreshing,
                         needsRelogin = needsRelogin,
+                        isDarkMode = isDarkMode,
+                        pinnedLineNumber = pinnedLine,
                         errorMessage = errorMessage,
                         diagnosticText = apiClient.getDiagnosticSummary(),
+                        onToggleDarkMode = {
+                            val next = !isDarkMode
+                            isDarkMode = next
+                            sessionManager.setDarkMode(next)
+                        },
+                        onTogglePinLine = { lineNumber ->
+                            val next = if (pinnedLine == lineNumber) null else lineNumber
+                            pinnedLine = next
+                            sessionManager.savePinnedLine(next)
+                        },
                         onRefresh = { refreshLines() },
                         onReloginClick = {
                             sessionManager.clearSession()

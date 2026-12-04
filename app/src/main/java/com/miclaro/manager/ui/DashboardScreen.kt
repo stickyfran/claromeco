@@ -1,5 +1,7 @@
 package com.miclaro.manager.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,29 +13,37 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AddCard
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,19 +63,69 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.miclaro.manager.data.ActivePack
 import com.miclaro.manager.data.ClaroLine
-import com.miclaro.manager.data.ConsumptionItem
 import com.miclaro.manager.data.ConsumptionType
 import com.miclaro.manager.data.LineAlert
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+
+private data class AppPalette(
+    val bg: Color,
+    val cardBg: Color,
+    val boxBg: Color,
+    val border: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val claroRed: Color,
+    val cyan: Color,
+    val emerald: Color,
+    val amber: Color,
+    val alertBg: Color,
+    val alertText: Color
+)
+
+@Composable
+private fun rememberAppPalette(isDark: Boolean): AppPalette {
+    return if (isDark) {
+        AppPalette(
+            bg = Color(0xFF0F1115),
+            cardBg = Color(0xFF1A1D24),
+            boxBg = Color(0xFF222630),
+            border = Color(0xFF2D3240),
+            textPrimary = Color(0xFFF3F4F6),
+            textSecondary = Color(0xFF9CA3AF),
+            claroRed = Color(0xFFFF3B30),
+            cyan = Color(0xFF38BDF8),
+            emerald = Color(0xFF34D399),
+            amber = Color(0xFFFBBF24),
+            alertBg = Color(0xFF2D1E12),
+            alertText = Color(0xFFFCD34D)
+        )
+    } else {
+        AppPalette(
+            bg = Color(0xFFF5F6F8),
+            cardBg = Color(0xFFFFFFFF),
+            boxBg = Color(0xFFF8F9FB),
+            border = Color(0xFFE5E7EB),
+            textPrimary = Color(0xFF111827),
+            textSecondary = Color(0xFF6B7280),
+            claroRed = Color(0xFFDA291C),
+            cyan = Color(0xFF0284C7),
+            emerald = Color(0xFF059669),
+            amber = Color(0xFFD97706),
+            alertBg = Color(0xFFFFF3E0),
+            alertText = Color(0xFFE65100)
+        )
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,8 +133,12 @@ fun DashboardScreen(
     lines: List<ClaroLine>,
     isRefreshing: Boolean,
     needsRelogin: Boolean,
+    isDarkMode: Boolean,
+    pinnedLineNumber: String?,
     errorMessage: String?,
     diagnosticText: String,
+    onToggleDarkMode: () -> Unit,
+    onTogglePinLine: (String) -> Unit,
     onRefresh: () -> Unit,
     onReloginClick: () -> Unit,
     onRechargeClick: (ClaroLine) -> Unit,
@@ -82,21 +146,37 @@ fun DashboardScreen(
     onOpenQuickWebView: () -> Unit,
     onLogout: () -> Unit
 ) {
+    val palette = rememberAppPalette(isDarkMode)
     var showDiagnostic by remember { mutableStateOf(false) }
-    var alarmTarget by remember { mutableStateOf<Pair<String, String>?>(null) } // (title, expiration)
+    var alarmTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
 
+    val sortedLines = remember(lines, pinnedLineNumber) {
+        if (pinnedLineNumber.isNullOrBlank()) {
+            lines
+        } else {
+            lines.sortedByDescending { it.lineNumber == pinnedLineNumber }
+        }
+    }
+
     Scaffold(
+        containerColor = palette.bg,
         topBar = {
             TopAppBar(
-                title = { Text("Mi Claro (${lines.size} líneas)") },
+                title = { Text("Mi Claro (${lines.size} líneas)", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFFDA291C),
+                    containerColor = if (isDarkMode) Color(0xFF151820) else Color(0xFFDA291C),
                     titleContentColor = Color.White,
                     actionIconContentColor = Color.White
                 ),
                 actions = {
+                    IconButton(onClick = onToggleDarkMode) {
+                        Icon(
+                            if (isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = "Cambiar tema"
+                        )
+                    }
                     IconButton(onClick = { showDiagnostic = true }) {
                         Icon(Icons.Default.BugReport, contentDescription = "Ver diagnóstico")
                     }
@@ -118,9 +198,10 @@ fun DashboardScreen(
             onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxSize()
+                .background(palette.bg)
                 .padding(padding)
         ) {
-            if (lines.isEmpty() && !isRefreshing) {
+            if (sortedLines.isEmpty() && !isRefreshing) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -133,40 +214,42 @@ fun DashboardScreen(
                             Text(
                                 text = "Tu sesión de Mi Claro venció.",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Button(
                                 onClick = onReloginClick,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.claroRed)
                             ) {
-                                Text("Renovar sesión")
+                                Text("Renovar sesión", color = Color.White)
                             }
                         } else {
                             Text(
                                 text = errorMessage ?: "No se encontraron líneas todavía.",
-                                style = MaterialTheme.typography.bodyLarge
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = palette.textPrimary
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Button(
                                 onClick = onRefresh,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.claroRed)
                             ) {
-                                Text("Reintentar")
+                                Text("Reintentar", color = Color.White)
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(onClick = onOpenQuickWebView) {
-                            Text("Abrir Mi Claro Web")
+                            Text("Abrir Mi Claro Web", color = palette.textPrimary)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         TextButton(onClick = { showDiagnostic = true }) {
-                            Text("Ver diagnóstico")
+                            Text("Ver diagnóstico", color = palette.textSecondary)
                         }
                     }
                 }
             } else {
-                val allAlerts = remember(lines) { lines.flatMap { evaluateLineAlerts(it) } }
+                val allAlerts = remember(sortedLines) { sortedLines.flatMap { evaluateLineAlerts(it) } }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -174,13 +257,13 @@ fun DashboardScreen(
                 ) {
                     if (needsRelogin) {
                         item {
-                            ReloginBanner(onReloginClick = onReloginClick)
+                            ReloginBanner(palette = palette, onReloginClick = onReloginClick)
                         }
                     }
 
                     if (allAlerts.isNotEmpty()) {
                         item {
-                            SmartAlertsBanner(alerts = allAlerts)
+                            SmartAlertsBanner(palette = palette, alerts = allAlerts)
                         }
                     }
 
@@ -188,16 +271,19 @@ fun DashboardScreen(
                         item {
                             Text(
                                 text = errorMessage,
-                                color = MaterialTheme.colorScheme.error,
+                                color = palette.claroRed,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
                     }
 
-                    items(lines, key = { it.lineNumber }) { line ->
+                    items(sortedLines, key = { it.lineNumber }) { line ->
                         LineCard(
                             line = line,
+                            palette = palette,
+                            isPinned = line.lineNumber == pinnedLineNumber,
                             alerts = evaluateLineAlerts(line),
+                            onTogglePin = { onTogglePinLine(line.lineNumber) },
                             onSetAlarm = { title, exp -> alarmTarget = title to exp },
                             onBuyPacks = { onBuyPacksClick(line) },
                             onRecharge = { onRechargeClick(line) }
@@ -227,9 +313,9 @@ fun DashboardScreen(
                         AlarmHelper.openCalendarReminder(context, title, exp)
                         alarmTarget = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.claroRed)
                 ) {
-                    Text("Agendar en Calendario")
+                    Text("Agendar en Calendario", color = Color.White)
                 }
             }
         )
@@ -263,10 +349,12 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun ReloginBanner(onReloginClick: () -> Unit) {
+private fun ReloginBanner(palette: AppPalette, onReloginClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.alertBg),
+        border = BorderStroke(1.dp, palette.claroRed.copy(alpha = 0.5f))
     ) {
         Row(
             modifier = Modifier
@@ -280,53 +368,55 @@ private fun ReloginBanner(onReloginClick: () -> Unit) {
                     text = "Sesión expirada",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFB71C1C)
+                    color = palette.claroRed
                 )
                 Text(
-                    text = "Mostrando últimos datos guardados. Tocá para renovar.",
+                    text = "Mostrando últimos datos guardados.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF4E342E)
+                    color = palette.textSecondary
                 )
             }
             Button(
                 onClick = onReloginClick,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+                colors = ButtonDefaults.buttonColors(containerColor = palette.claroRed)
             ) {
-                Text("Renovar")
+                Text("Renovar", color = Color.White)
             }
         }
     }
 }
 
 @Composable
-private fun SmartAlertsBanner(alerts: List<LineAlert>) {
+private fun SmartAlertsBanner(palette: AppPalette, alerts: List<LineAlert>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.alertBg),
+        border = BorderStroke(1.dp, palette.amber.copy(alpha = 0.45f))
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.Warning,
                     contentDescription = null,
-                    tint = Color(0xFFE65100)
+                    tint = palette.amber
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Recordatorios (${alerts.size})",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFE65100)
+                    color = palette.alertText
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             alerts.forEach { alert ->
                 Text(
                     text = "• ${alert.alias} (${alert.lineNumber}): ${alert.message}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF4E342E)
+                    color = palette.textPrimary
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
             }
         }
     }
@@ -335,13 +425,24 @@ private fun SmartAlertsBanner(alerts: List<LineAlert>) {
 @Composable
 private fun LineCard(
     line: ClaroLine,
+    palette: AppPalette,
+    isPinned: Boolean,
     alerts: List<LineAlert>,
+    onTogglePin: () -> Unit,
     onSetAlarm: (String, String) -> Unit,
     onBuyPacks: () -> Unit,
     onRecharge: () -> Unit
 ) {
+    val initial = line.alias.trim().firstOrNull()?.uppercase() ?: "L"
+
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.cardBg),
+        border = BorderStroke(
+            width = if (isPinned) 1.5.dp else 1.dp,
+            color = if (isPinned) palette.claroRed.copy(alpha = 0.7f) else palette.border
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -350,61 +451,85 @@ private fun LineCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        Icons.Default.SimCard,
-                        contentDescription = null,
-                        tint = Color(0xFFDA291C)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(palette.claroRed.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = line.alias,
+                            text = initial,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = palette.claroRed
                         )
-                        Text(
-                            text = buildString {
-                                append(line.lineNumber)
-                                if (line.planName.isNotBlank()) append(" • ${line.planName}")
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (line.balanceExpiration.isNotBlank()) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable {
-                                    onSetAlarm("Saldo ${line.alias}", line.balanceExpiration)
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = line.alias,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary
+                            )
+                            if (isPinned) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Surface(
+                                    color = palette.claroRed.copy(alpha = 0.15f),
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = "FIJADA",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.claroRed,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
                                 }
-                            ) {
-                                Icon(
-                                    Icons.Default.Alarm,
-                                    contentDescription = "Crear alarma",
-                                    tint = Color(0xFFDA291C),
-                                    modifier = Modifier.height(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Saldo vence ${line.balanceExpiration}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFDA291C)
-                                )
                             }
                         }
+                        Text(
+                            text = "${line.lineNumber} • ${line.planName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
                     }
                 }
-                AssistChip(
-                    onClick = {},
-                    label = { Text(line.balance, fontWeight = FontWeight.Bold) }
-                )
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onTogglePin) {
+                        Icon(
+                            imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                            contentDescription = if (isPinned) "Desfijar línea" else "Fijar línea primero",
+                            tint = if (isPinned) palette.claroRed else palette.textSecondary
+                        )
+                    }
+                    Surface(
+                        color = palette.emerald.copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = line.balance,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.emerald,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
             }
 
             if (alerts.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Surface(
-                    color = Color(0xFFFFEBEE),
-                    shape = MaterialTheme.shapes.small,
+                    color = palette.claroRed.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
@@ -412,7 +537,7 @@ private fun LineCard(
                             Text(
                                 text = "⚠ ${alert.message}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFB71C1C),
+                                color = palette.claroRed,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -420,38 +545,55 @@ private fun LineCard(
                 }
             }
 
-            if (line.consumptions.isNotEmpty() || line.activePacks.isNotEmpty() || line.balance.isNotBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                FourSummaryBoxes(
-                    line = line,
-                    onSetAlarm = onSetAlarm
-                )
-            }
-
             Spacer(modifier = Modifier.height(12.dp))
+            FourSummaryBoxes(
+                line = line,
+                palette = palette,
+                onSetAlarm = onSetAlarm
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Actualizado: ${line.lastUpdated}",
+                    text = "Act. ${line.lastUpdated}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = palette.textSecondary
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = onBuyPacks) {
-                        Icon(Icons.Default.ShoppingBag, contentDescription = null)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onBuyPacks,
+                        border = BorderStroke(1.dp, palette.border),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.ShoppingBag,
+                            contentDescription = null,
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (line.availablePacks.isNotEmpty()) "Packs (${line.availablePacks.size})" else "Packs")
+                        Text(
+                            text = if (line.availablePacks.isNotEmpty()) "Packs (${line.availablePacks.size})" else "Packs",
+                            color = palette.textPrimary
+                        )
                     }
                     Button(
                         onClick = onRecharge,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.claroRed),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Default.AddCard, contentDescription = null)
+                        Icon(
+                            Icons.Default.AddCard,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Recargar")
+                        Text("Recargar", color = Color.White)
                     }
                 }
             }
@@ -462,11 +604,15 @@ private fun LineCard(
 @Composable
 private fun FourSummaryBoxes(
     line: ClaroLine,
+    palette: AppPalette,
     onSetAlarm: (String, String) -> Unit
 ) {
     val totalData = line.consumptions.firstOrNull { it.label == "Datos acumulados" }?.remainingText
         ?: line.consumptions.firstOrNull { it.type == ConsumptionType.DATA }?.remainingText
         ?: "0 MB"
+    val dataConsumption = line.consumptions.firstOrNull {
+        it.type == ConsumptionType.DATA && it.label != "Datos acumulados"
+    }
     val dataPacks = line.activePacks.filter { pack ->
         !pack.name.contains("Llamadas", true) &&
             !pack.name.contains("Voz", true) &&
@@ -490,11 +636,14 @@ private fun FourSummaryBoxes(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Recuadro 1: Megas totales disponibles + desglose
             SummaryBox(
                 modifier = Modifier.weight(1f),
+                palette = palette,
+                icon = Icons.Default.DataUsage,
+                accentColor = palette.cyan,
                 title = "Megas disponibles",
                 value = totalData,
+                progress = dataConsumption?.progress,
                 details = dataPacks.map { p ->
                     val tag = if (p.isInactive) " (Inact.)" else ""
                     "• ${p.remaining} ${p.name}$tag"
@@ -504,11 +653,14 @@ private fun FourSummaryBoxes(
                     if (dataExp.isNotBlank()) onSetAlarm("Datos ${line.alias}", dataExp)
                 }
             )
-            // Recuadro 2: Minutos llamada
             SummaryBox(
                 modifier = Modifier.weight(1f),
+                palette = palette,
+                icon = Icons.Default.Call,
+                accentColor = palette.emerald,
                 title = "Minutos llamada",
                 value = voicePack?.remaining ?: "Sin pack",
+                progress = null,
                 details = if (voicePack != null) listOf("• ${voicePack.name}") else emptyList(),
                 expiration = voicePack?.expiresAt.orEmpty(),
                 onAlarmClick = {
@@ -521,11 +673,14 @@ private fun FourSummaryBoxes(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Recuadro 3: SMS
             SummaryBox(
                 modifier = Modifier.weight(1f),
+                palette = palette,
+                icon = Icons.Default.Sms,
+                accentColor = palette.amber,
                 title = "SMS",
                 value = smsPack?.remaining ?: "Sin pack",
+                progress = null,
                 details = if (smsPack != null) listOf("• ${smsPack.name}") else emptyList(),
                 expiration = smsPack?.expiresAt.orEmpty(),
                 onAlarmClick = {
@@ -533,12 +688,15 @@ private fun FourSummaryBoxes(
                     if (exp.isNotBlank()) onSetAlarm("SMS ${line.alias}", exp)
                 }
             )
-            // Recuadro 4: Saldo / Beneficios
             val saldoExp = line.balanceExpiration.ifBlank { waPack?.expiresAt.orEmpty() }
             SummaryBox(
                 modifier = Modifier.weight(1f),
+                palette = palette,
+                icon = Icons.Default.AccountBalanceWallet,
+                accentColor = palette.emerald,
                 title = "Saldo / Beneficios",
                 value = line.balance,
+                progress = null,
                 details = if (waPack != null) listOf("• WhatsApp Gratis (${waPack.expiresAt})") else emptyList(),
                 expiration = saldoExp,
                 onAlarmClick = {
@@ -552,136 +710,90 @@ private fun FourSummaryBoxes(
 @Composable
 private fun SummaryBox(
     modifier: Modifier = Modifier,
+    palette: AppPalette,
+    icon: ImageVector,
+    accentColor: Color,
     title: String,
     value: String,
+    progress: Float?,
     details: List<String>,
     expiration: String,
     onAlarmClick: () -> Unit
 ) {
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        shape = MaterialTheme.shapes.medium
+        color = palette.boxBg,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, palette.border)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFDA291C)
+                color = palette.textPrimary
             )
-            if (details.isNotEmpty()) {
+            if (progress != null) {
                 Spacer(modifier = Modifier.height(4.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                    color = accentColor,
+                    trackColor = palette.border
+                )
+            }
+            if (details.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(5.dp))
                 details.take(3).forEach { d ->
                     Text(
                         text = d,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = palette.textSecondary
                     )
                 }
             }
             if (expiration.isNotBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    color = palette.claroRed.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.clickable { onAlarmClick() }
                 ) {
-                    Icon(
-                        Icons.Default.Alarm,
-                        contentDescription = "Alarma",
-                        tint = Color(0xFFDA291C),
-                        modifier = Modifier.height(12.dp)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = "Vence $expiration",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFDA291C)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Alarm,
+                            contentDescription = "Alarma",
+                            tint = palette.claroRed,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "Vence $expiration",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.claroRed
+                        )
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ConsumptionRow(item: ConsumptionItem) {
-    val barColor = when {
-        item.progress < 0.2f -> Color(0xFFD32F2F)
-        item.type == ConsumptionType.DATA -> Color(0xFFDA291C)
-        item.type == ConsumptionType.MINUTES -> Color(0xFF1976D2)
-        else -> Color(0xFF388E3C)
-    }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(item.label, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                text = if (item.totalText == item.remainingText) item.remainingText else "${item.remainingText} / ${item.totalText}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        LinearProgressIndicator(
-            progress = { item.progress },
-            modifier = Modifier.fillMaxWidth(),
-            color = barColor
-        )
-    }
-}
-
-@Composable
-private fun PackRow(pack: ActivePack, onSetAlarm: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (pack.isInactive) "${pack.name} (Inactivo)" else pack.name,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f)
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = if (pack.expiresAt.isNotBlank()) Modifier.clickable { onSetAlarm() } else Modifier
-            ) {
-                Text(
-                    text = buildString {
-                        append(pack.remaining)
-                        if (pack.expiresAt.isNotBlank()) append(" • Vence ${pack.expiresAt}")
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (pack.expiresAt.isNotBlank()) Color(0xFFDA291C) else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (pack.expiresAt.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        Icons.Default.Alarm,
-                        contentDescription = "Poner alarma",
-                        tint = Color(0xFFDA291C),
-                        modifier = Modifier.height(14.dp)
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        LinearProgressIndicator(
-            progress = { pack.progress },
-            modifier = Modifier.fillMaxWidth(),
-            color = if (pack.isInactive) Color.Gray else Color(0xFFDA291C)
-        )
     }
 }
 
