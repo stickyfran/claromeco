@@ -3,6 +3,9 @@ package com.miclaro.manager.data
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -24,10 +27,19 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         .followRedirects(false)
         .build()
 
+    private val simpleCookies = mutableMapOf<String, List<Cookie>>()
+
     private val simpleClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .followRedirects(true)
+        .cookieJar(object : CookieJar {
+            override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                simpleCookies[url.host] = cookies
+            }
+            override fun loadForRequest(url: HttpUrl): List<Cookie> =
+                simpleCookies[url.host].orEmpty()
+        })
         .build()
 
     private val callLog = mutableListOf<String>()
@@ -45,7 +57,6 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             .header("Accept", "application/json, text/plain, */*")
             .header("Accept-Language", "es-AR,es;q=0.9")
             .header("Referer", "$BASE_URL/")
-            .header("Origin", BASE_URL)
             .header("x-mimo-canal", "MIMO")
 
         extraHeaders.forEach { (k, v) -> builder.header(k, v) }
@@ -56,18 +67,24 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         return try {
             client.newCall(newRequest(url, headers).build()).execute().use { resp ->
                 val shortUrl = url.substringAfter(BASE_URL)
-                callLog.add("${resp.code} $shortUrl")
-                if (resp.code == 401) throw SessionExpiredException()
-                val loc = resp.header("Location").orEmpty()
-                if (resp.isRedirect && (loc.contains("oauth2") || loc.contains("ingreso.claro"))) {
+                if (resp.code == 401) {
+                    callLog.add("401 $shortUrl")
                     throw SessionExpiredException()
                 }
+                val loc = resp.header("Location").orEmpty()
+                if (resp.isRedirect && (loc.contains("oauth2") || loc.contains("ingreso.claro"))) {
+                    callLog.add("${resp.code} $shortUrl -> $loc")
+                    throw SessionExpiredException()
+                }
+                val body = resp.body?.string().orEmpty()
                 if (resp.isSuccessful) {
-                    val body = resp.body?.string().orEmpty()
+                    callLog.add("${resp.code} $shortUrl")
                     if (body.isNotBlank()) {
                         sessionManager.saveCapturedPayload(url, body)
                         return body
                     }
+                } else {
+                    callLog.add("${resp.code} $shortUrl: ${body.take(120)}")
                 }
                 null
             }
