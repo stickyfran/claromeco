@@ -103,7 +103,8 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         val now = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         val cachedByLine = sessionManager.getCachedLines().associateBy { it.lineNumber }
         val catalogExpired = (System.currentTimeMillis() - sessionManager.getLastCatalogSyncMs()) > 6 * 60 * 60 * 1000L
-        val shouldFetchCatalog = forceCatalog || catalogExpired || cachedByLine.values.all { it.availablePacks.isEmpty() }
+        val schemaOutdated = sessionManager.getCatalogVersion() < CATALOG_SCHEMA_VERSION
+        val shouldFetchCatalog = forceCatalog || catalogExpired || schemaOutdated || cachedByLine.values.all { it.availablePacks.isEmpty() }
 
         // 1. Validate session against /marco/back/usuario/detalle
         val detalleJson = getJson(
@@ -250,6 +251,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
 
         if (shouldFetchCatalog && lines.any { it.availablePacks.isNotEmpty() }) {
             sessionManager.setLastCatalogSyncMs(System.currentTimeMillis())
+            sessionManager.setCatalogVersion(CATALOG_SCHEMA_VERSION)
         }
         if (lines.isNotEmpty()) {
             sessionManager.saveCachedLines(lines)
@@ -475,6 +477,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
     }
 
     companion object {
+        const val CATALOG_SCHEMA_VERSION = 2
         const val BASE_URL = "https://m-miclaro.claro.com.ar"
         const val HOME_URL = "$BASE_URL/home"
         const val PACKS_URL = "https://simple.claro.com.ar/inicio/?sessionOrigin=mimoPdc"

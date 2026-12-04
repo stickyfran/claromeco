@@ -277,6 +277,12 @@ class SessionManager(context: Context) {
         prefs.edit().putLong(KEY_CATALOG_SYNC_MS, ts).apply()
     }
 
+    fun getCatalogVersion(): Int = prefs.getInt(KEY_CATALOG_VERSION, 1)
+
+    fun setCatalogVersion(v: Int) {
+        prefs.edit().putInt(KEY_CATALOG_VERSION, v).apply()
+    }
+
     fun wasNotifiedToday(alertKey: String): Boolean {
         val today = LocalDate.now().toString()
         return prefs.getString("notif_$alertKey", null) == today
@@ -300,5 +306,6 @@ class SessionManager(context: Context) {
         private const val KEY_DARK_MODE = "dark_mode"
         private const val KEY_STRUCTURED_LINES = "structured_lines_cache"
         private const val KEY_CATALOG_SYNC_MS = "catalog_sync_ms"
+        private const val KEY_CATALOG_VERSION = "catalog_version"
     }
 }
