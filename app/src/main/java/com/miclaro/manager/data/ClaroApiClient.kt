@@ -1,11 +1,13 @@
 package com.miclaro.manager.data
 
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -22,6 +24,14 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         .followRedirects(false)
         .build()
 
+    private val simpleClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    private val callLog = mutableListOf<String>()
+
     private fun newRequest(url: String, extraHeaders: Map<String, String> = emptyMap()): Request.Builder {
         val cookies = sessionManager.getCookies()
             ?: throw SessionExpiredException()
@@ -34,6 +44,8 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             )
             .header("Accept", "application/json, text/plain, */*")
             .header("Accept-Language", "es-AR,es;q=0.9")
+            .header("Referer", "$BASE_URL/")
+            .header("Origin", BASE_URL)
             .header("x-mimo-canal", "MIMO")
 
         extraHeaders.forEach { (k, v) -> builder.header(k, v) }
@@ -43,6 +55,8 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
     private fun getJson(url: String, headers: Map<String, String> = emptyMap()): String? {
         return try {
             client.newCall(newRequest(url, headers).build()).execute().use { resp ->
+                val shortUrl = url.substringAfter(BASE_URL)
+                callLog.add("${resp.code} $shortUrl")
                 if (resp.code == 401) throw SessionExpiredException()
                 val loc = resp.header("Location").orEmpty()
                 if (resp.isRedirect && (loc.contains("oauth2") || loc.contains("ingreso.claro"))) {
@@ -59,28 +73,17 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             }
         } catch (e: SessionExpiredException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            callLog.add("ERR ${url.substringAfter(BASE_URL)}: ${e.message}")
             null
         }
     }
 
     suspend fun fetchLinesAndConsumptions(): List<ClaroLine> = withContext(Dispatchers.IO) {
+        callLog.clear()
         val now = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
 
-        // 1. Validate session against /home
-        val pageReq = newRequest(HOME_URL).build()
-        client.newCall(pageReq).execute().use { resp ->
-            val loc = resp.header("Location").orEmpty()
-            if (resp.code == 401 || (resp.isRedirect && (loc.contains("oauth2") || loc.contains("ingreso.claro")))) {
-                throw SessionExpiredException()
-            }
-            val html = resp.body?.string().orEmpty()
-            if (html.contains("kc-form-login") || html.contains("ingreso.claro.com.ar/auth")) {
-                throw SessionExpiredException()
-            }
-        }
-
-        // 2. Fetch all linked lines from /marco/back/usuario/detalle
+        // 1. Validate session against /marco/back/usuario/detalle
         val detalleJson = getJson(
             "$BASE_URL/marco/back/usuario/detalle",
             mapOf("x-mimo-version" to "3.0.0")
@@ -98,12 +101,20 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             val negocio = item.optString("negocioClave", "pp").uppercase()
             val status = item.optString("estado", "ACTIVO")
 
+            // Call /marco/back/perfil with double-URL-encoded base64(billNumber)
+            val b64 = Base64.encodeToString(billNumber.toByteArray(), Base64.NO_WRAP)
+            val doubleEncoded = URLEncoder.encode(URLEncoder.encode(b64, "UTF-8"), "UTF-8")
+            getJson(
+                "$BASE_URL/marco/back/perfil?billNumber=$doubleEncoded",
+                mapOf("x-mimo-version" to "3.0.0")
+            )
+
             val consumptionHeaders = mapOf(
                 "x-mimo-producto" to billNumber,
                 "x-mimo-version" to "7.6.0"
             )
 
-            // 3. Fetch real balance & expiration
+            // 2. Real balance & expiration
             val recInfoJson = getJson(
                 "$BASE_URL/myconsumption/back/producto/rechargeInformation",
                 consumptionHeaders + mapOf("operation" to "BALANCES_CREDITS", "packagetype" to "RECHARGE")
@@ -118,7 +129,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                 balanceExp = rObj.optString("expirationDate").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
             }
 
-            // 4. Fetch accumulated data (GB/MB total)
+            // 3. Accumulated data (GB/MB total)
             val accDataJson = getJson(
                 "$BASE_URL/myconsumption/back/producto/accumulatedData",
                 consumptionHeaders
@@ -142,7 +153,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                 }
             }
 
-            // 5. Fetch DATA, VOICE, SMS packages (MB/GB + expiration dates)
+            // 4. DATA, VOICE, SMS packages (MB/GB + expiration dates)
             val packs = mutableListOf<ActivePack>()
             val dataPkgJson = getJson(
                 "$BASE_URL/myconsumption/back/producto/packageConsumption",
@@ -168,7 +179,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                 parsePackages(smsPkgJson, ConsumptionType.SMS, consumptions, packs)
             }
 
-            // 6. Fetch WhatsApp benefit status
+            // 5. WhatsApp benefit status
             val benJson = getJson(
                 "$BASE_URL/myconsumption/back/producto/benefitsStatus",
                 consumptionHeaders + mapOf("packagetype" to "BENEFITS", "service" to "SERVICE_WHATSAPP")
@@ -192,12 +203,8 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                 }
             }
 
-            // 7. Fetch recommended packs for this line
-            val recPacksJson = getJson(
-                "$BASE_URL/portal-de-compras/back/producto/packs/recommended",
-                mapOf("x-mimo-producto-bn" to billNumber)
-            )
-            val recommendedPacks = parseRecommendedPacks(recPacksJson)
+            // 6. Full pack catalog via simple.claro.com.ar SSO handoff + recommended fallback
+            val availablePacks = fetchAvailablePacksForLine(billNumber)
 
             lines.add(
                 ClaroLine(
@@ -209,13 +216,105 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                     status = status,
                     consumptions = consumptions,
                     activePacks = packs,
-                    recommendedPacks = recommendedPacks,
+                    availablePacks = availablePacks,
                     lastUpdated = now
                 )
             )
         }
 
         lines
+    }
+
+    private fun fetchAvailablePacksForLine(billNumber: String): List<AvailablePack> {
+        val packs = mutableListOf<AvailablePack>()
+
+        // Try SSO handoff to simple.claro.com.ar to get full SSR catalog (data-gprs-packs / data-sms-packs)
+        try {
+            val encodedTarget = URLEncoder.encode("/inicio/?sessionOrigin=mimoPdc", "UTF-8")
+            val redirectResp = getJson(
+                "$BASE_URL/portal-de-compras/back/producto/portal/redirect-url?redirectTo=$encodedTarget",
+                mapOf("x-mimo-producto-bn" to billNumber)
+            )
+            val ssoUrl = if (!redirectResp.isNullOrBlank()) {
+                if (redirectResp.trimStart().startsWith("{")) {
+                    JSONObject(redirectResp).optString("url").ifBlank {
+                        JSONObject(redirectResp).optString("redirectUrl")
+                    }
+                } else {
+                    redirectResp.trim().trim('"')
+                }
+            } else null
+
+            if (!ssoUrl.isNullOrBlank() && ssoUrl.startsWith("http")) {
+                val req = Request.Builder()
+                    .url(ssoUrl)
+                    .header(
+                        "User-Agent",
+                        "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                    )
+                    .build()
+                simpleClient.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val html = resp.body?.string().orEmpty()
+                        packs.addAll(parseSimpleCatalogAttr(html, "data-gprs-packs", "INTERNET"))
+                        packs.addAll(parseSimpleCatalogAttr(html, "data-sms-packs", "SMS"))
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        // Also include recommended packs from /portal-de-compras/back/producto/packs/recommended
+        val recJson = getJson(
+            "$BASE_URL/portal-de-compras/back/producto/packs/recommended",
+            mapOf("x-mimo-producto-bn" to billNumber)
+        )
+        if (!recJson.isNullOrBlank()) {
+            packs.addAll(parsePacksArrayJson(JSONObject(recJson).optJSONArray("packs")))
+        }
+
+        return packs.distinctBy { it.packId }
+    }
+
+    private fun parseSimpleCatalogAttr(html: String, attrName: String, family: String): List<AvailablePack> {
+        val regex = Regex("""$attrName="([^"]+)"""")
+        val match = regex.find(html) ?: return emptyList()
+        val decoded = match.groupValues[1]
+            .replace("&quot;", "\"")
+            .replace("&amp;", "&")
+            .replace("&#39;", "'")
+        return try {
+            parsePacksArrayJson(JSONArray(decoded), family)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun parsePacksArrayJson(arr: JSONArray?, defaultFamily: String = "INTERNET"): List<AvailablePack> {
+        if (arr == null) return emptyList()
+        val list = mutableListOf<AvailablePack>()
+        for (i in 0 until arr.length()) {
+            val p = arr.optJSONObject(i) ?: continue
+            val packId = p.optString("packId").takeIf { it.isNotBlank() } ?: continue
+            val desc = p.optString("description", packId)
+            val priceObj = p.optJSONObject("price")
+            val priceText = priceObj?.optString("valueToShow").orEmpty()
+            val hasCashback = p.optBoolean("hasCashback", false)
+            val cbPct = p.optString("cashbackPercentageToShow").takeIf { it.isNotBlank() && it != "null" }
+            val canCredit = p.optBoolean("canBeBoughtWithCredit", false)
+            val family = p.optString("packageFamily", defaultFamily)
+            list.add(
+                AvailablePack(
+                    packId = packId,
+                    description = desc,
+                    priceText = priceText,
+                    cashbackText = if (hasCashback && cbPct != null) "$cbPct% cashback" else null,
+                    canBuyWithCredit = canCredit,
+                    family = family
+                )
+            )
+        }
+        return list
     }
 
     private fun parsePackages(
@@ -265,7 +364,6 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                 )
             }
 
-            // Add as ActivePack (or expand sub-items if present)
             val subItems = pkg.optJSONArray("packagesItems")
             if (subItems != null && subItems.length() > 0) {
                 for (j in 0 until subItems.length()) {
@@ -300,45 +398,16 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         }
     }
 
-    private fun parseRecommendedPacks(rawJson: String?): List<RecommendedPack> {
-        if (rawJson.isNullOrBlank()) return emptyList()
-        return try {
-            val arr = JSONObject(rawJson).optJSONArray("packs") ?: return emptyList()
-            val list = mutableListOf<RecommendedPack>()
-            for (i in 0 until arr.length()) {
-                val p = arr.optJSONObject(i) ?: continue
-                val packId = p.optString("packId").takeIf { it.isNotBlank() } ?: continue
-                val desc = p.optString("description", packId)
-                val priceObj = p.optJSONObject("price")
-                val priceText = priceObj?.optString("valueToShow").orEmpty()
-                val hasCashback = p.optBoolean("hasCashback", false)
-                val cbPct = p.optString("cashbackPercentageToShow").takeIf { it.isNotBlank() && it != "null" }
-                list.add(
-                    RecommendedPack(
-                        packId = packId,
-                        description = desc,
-                        priceText = priceText,
-                        cashbackText = if (hasCashback && cbPct != null) "$cbPct% cashback" else null
-                    )
-                )
-            }
-            list
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
     fun getDiagnosticSummary(): String {
-        val urls = sessionManager.getDiscoveredApiUrls()
         val payloads = sessionManager.getCapturedPayloads()
         return buildString {
             appendLine("Cookies: ${if (sessionManager.hasSession()) "OK" else "Faltan"}")
-            appendLine("URLs (${urls.size}):")
-            urls.take(15).forEach { appendLine(" - $it") }
+            appendLine("Últimas llamadas (${callLog.size}):")
+            callLog.take(25).forEach { appendLine(" - $it") }
             appendLine()
             appendLine("Payloads (${payloads.size}):")
-            payloads.entries.take(5).forEach { (u, b) ->
-                appendLine("* $u -> ${b.take(250)}")
+            payloads.entries.take(6).forEach { (u, b) ->
+                appendLine("* ${u.substringAfter(BASE_URL)} -> ${b.take(220)}")
             }
         }
     }

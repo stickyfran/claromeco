@@ -9,7 +9,7 @@ data class ClaroLine(
     val status: String,
     val consumptions: List<ConsumptionItem>,
     val activePacks: List<ActivePack>,
-    val recommendedPacks: List<RecommendedPack> = emptyList(),
+    val availablePacks: List<AvailablePack> = emptyList(),
     val lastUpdated: String
 )
 
@@ -34,11 +34,13 @@ data class ActivePack(
     val isInactive: Boolean = false
 )
 
-data class RecommendedPack(
+data class AvailablePack(
     val packId: String,
     val description: String,
     val priceText: String,
-    val cashbackText: String? = null
+    val cashbackText: String? = null,
+    val canBuyWithCredit: Boolean = false,
+    val family: String = "INTERNET"
 )
 
 data class LineAlert(

@@ -1,5 +1,6 @@
 package com.miclaro.manager.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,8 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCard
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Logout
@@ -22,6 +26,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,13 +42,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,7 +65,6 @@ import com.miclaro.manager.data.ConsumptionItem
 import com.miclaro.manager.data.ConsumptionType
 import com.miclaro.manager.data.LineAlert
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,17 +72,21 @@ import java.time.temporal.ChronoUnit
 fun DashboardScreen(
     lines: List<ClaroLine>,
     isRefreshing: Boolean,
+    needsRelogin: Boolean,
     errorMessage: String?,
     diagnosticText: String,
     onRefresh: () -> Unit,
+    onReloginClick: () -> Unit,
     onRechargeClick: (ClaroLine) -> Unit,
     onBuyPacksClick: (ClaroLine) -> Unit,
-    onBuyRecommendedPackClick: (String) -> Unit,
     onOpenQuickWebView: () -> Unit,
     onLogout: () -> Unit
 ) {
     var showDiagnostic by remember { mutableStateOf(false) }
+    var alarmTarget by remember { mutableStateOf<Pair<String, String>?>(null) } // (title, expiration)
     val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -119,21 +125,39 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = errorMessage ?: "No se encontraron líneas todavía.",
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(
-                            onClick = onRefresh,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
-                        ) {
-                            Text("Reintentar")
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        if (needsRelogin) {
+                            Text(
+                                text = "Tu sesión de Mi Claro venció.",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = onReloginClick,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+                            ) {
+                                Text("Renovar sesión")
+                            }
+                        } else {
+                            Text(
+                                text = errorMessage ?: "No se encontraron líneas todavía.",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = onRefresh,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+                            ) {
+                                Text("Reintentar")
+                            }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(onClick = onOpenQuickWebView) {
-                            Text("Abrir Mi Claro Web (capturar datos)")
+                            Text("Abrir Mi Claro Web")
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         TextButton(onClick = { showDiagnostic = true }) {
@@ -148,6 +172,12 @@ fun DashboardScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    if (needsRelogin) {
+                        item {
+                            ReloginBanner(onReloginClick = onReloginClick)
+                        }
+                    }
+
                     if (allAlerts.isNotEmpty()) {
                         item {
                             SmartAlertsBanner(alerts = allAlerts)
@@ -168,15 +198,41 @@ fun DashboardScreen(
                         LineCard(
                             line = line,
                             alerts = evaluateLineAlerts(line),
-                            onRefresh = onRefresh,
+                            onSetAlarm = { title, exp -> alarmTarget = title to exp },
                             onBuyPacks = { onBuyPacksClick(line) },
-                            onBuyRecommendedPack = onBuyRecommendedPackClick,
                             onRecharge = { onRechargeClick(line) }
                         )
                     }
                 }
             }
         }
+    }
+
+    alarmTarget?.let { (title, exp) ->
+        AlertDialog(
+            onDismissRequest = { alarmTarget = null },
+            title = { Text("Crear recordatorio") },
+            text = { Text("$title\nVence: $exp") },
+            dismissButton = {
+                TextButton(onClick = {
+                    AlarmHelper.openClockAlarm(context, title, exp)
+                    alarmTarget = null
+                }) {
+                    Text("Alarma en Reloj")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        AlarmHelper.openCalendarReminder(context, title, exp)
+                        alarmTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+                ) {
+                    Text("Agendar en Calendario")
+                }
+            }
+        )
     }
 
     if (showDiagnostic) {
@@ -203,6 +259,42 @@ fun DashboardScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ReloginBanner(onReloginClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = "Sesión expirada",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFB71C1C)
+                )
+                Text(
+                    text = "Mostrando últimos datos guardados. Tocá para renovar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF4E342E)
+                )
+            }
+            Button(
+                onClick = onReloginClick,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+            ) {
+                Text("Renovar")
+            }
+        }
     }
 }
 
@@ -244,9 +336,8 @@ private fun SmartAlertsBanner(alerts: List<LineAlert>) {
 private fun LineCard(
     line: ClaroLine,
     alerts: List<LineAlert>,
-    onRefresh: () -> Unit,
+    onSetAlarm: (String, String) -> Unit,
     onBuyPacks: () -> Unit,
-    onBuyRecommendedPack: (String) -> Unit,
     onRecharge: () -> Unit
 ) {
     Card(
@@ -259,7 +350,7 @@ private fun LineCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(
                         Icons.Default.SimCard,
                         contentDescription = null,
@@ -276,11 +367,31 @@ private fun LineCard(
                             text = buildString {
                                 append(line.lineNumber)
                                 if (line.planName.isNotBlank()) append(" • ${line.planName}")
-                                if (line.balanceExpiration.isNotBlank()) append(" • Saldo vence ${line.balanceExpiration}")
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (line.balanceExpiration.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.clickable {
+                                    onSetAlarm("Saldo ${line.alias}", line.balanceExpiration)
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.Alarm,
+                                    contentDescription = "Crear alarma",
+                                    tint = Color(0xFFDA291C),
+                                    modifier = Modifier.height(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Saldo vence ${line.balanceExpiration}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFDA291C)
+                                )
+                            }
+                        }
                     }
                 }
                 AssistChip(
@@ -330,40 +441,21 @@ private fun LineCard(
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Packs y beneficios",
+                    text = "Packs y beneficios (tocá 🔔 para alarma)",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 line.activePacks.forEach { pack ->
-                    PackRow(pack)
-                    Spacer(modifier = Modifier.height(6.dp))
-                }
-            }
-
-            if (line.recommendedPacks.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Packs recomendados para comprar",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                line.recommendedPacks.take(3).forEach { rec ->
-                    OutlinedButton(
-                        onClick = { onBuyRecommendedPack(rec.packId) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = buildString {
-                                append("${rec.description} • ${rec.priceText}")
-                                if (!rec.cashbackText.isNullOrBlank()) append(" (${rec.cashbackText})")
+                    PackRow(
+                        pack = pack,
+                        onSetAlarm = {
+                            if (pack.expiresAt.isNotBlank()) {
+                                onSetAlarm("${pack.name} (${line.alias})", pack.expiresAt)
                             }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
 
@@ -382,7 +474,7 @@ private fun LineCard(
                     OutlinedButton(onClick = onBuyPacks) {
                         Icon(Icons.Default.ShoppingBag, contentDescription = null)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Packs")
+                        Text(if (line.availablePacks.isNotEmpty()) "Packs (${line.availablePacks.size})" else "Packs")
                     }
                     Button(
                         onClick = onRecharge,
@@ -413,7 +505,7 @@ private fun ConsumptionRow(item: ConsumptionItem) {
         ) {
             Text(item.label, style = MaterialTheme.typography.bodyMedium)
             Text(
-                text = "${item.remainingText} / ${item.totalText}",
+                text = if (item.totalText == item.remainingText) item.remainingText else "${item.remainingText} / ${item.totalText}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -428,25 +520,41 @@ private fun ConsumptionRow(item: ConsumptionItem) {
 }
 
 @Composable
-private fun PackRow(pack: ActivePack) {
+private fun PackRow(pack: ActivePack, onSetAlarm: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = if (pack.isInactive) "${pack.name} (Inactivo)" else pack.name,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
             )
-            Text(
-                text = buildString {
-                    append(pack.remaining)
-                    if (pack.expiresAt.isNotBlank()) append(" • Vence ${pack.expiresAt}")
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = if (pack.expiresAt.isNotBlank()) Modifier.clickable { onSetAlarm() } else Modifier
+            ) {
+                Text(
+                    text = buildString {
+                        append(pack.remaining)
+                        if (pack.expiresAt.isNotBlank()) append(" • Vence ${pack.expiresAt}")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (pack.expiresAt.isNotBlank()) Color(0xFFDA291C) else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (pack.expiresAt.isNotBlank()) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        Icons.Default.Alarm,
+                        contentDescription = "Poner alarma",
+                        tint = Color(0xFFDA291C),
+                        modifier = Modifier.height(14.dp)
+                    )
+                }
+            }
         }
         Spacer(modifier = Modifier.height(4.dp))
         LinearProgressIndicator(
@@ -492,7 +600,7 @@ private fun evaluateLineAlerts(line: ClaroLine): List<LineAlert> {
                     isCritical = true
                 )
             )
-        } else if (pack.progress <= 0.15f) {
+        } else if (pack.progress <= 0.15f && !pack.isInactive) {
             alerts.add(
                 LineAlert(
                     lineNumber = line.lineNumber,
@@ -513,19 +621,7 @@ private fun isExpiringSoon(expiresAt: String): Boolean {
     if (lower.contains("hoy") || lower.contains("mañana") || lower.contains("hs") || lower.contains("hora")) {
         return true
     }
-    val datePart = expiresAt.trim().substringBefore(" ").take(10)
-    val formatters = listOf(
-        DateTimeFormatter.ofPattern("dd/MM/yy"),
-        DateTimeFormatter.ofPattern("dd/MM/yyyy"),
-        DateTimeFormatter.ofPattern("yyyy-MM-dd")
-    )
-    for (fmt in formatters) {
-        try {
-            val date = LocalDate.parse(datePart, fmt)
-            val days = ChronoUnit.DAYS.between(LocalDate.now(), date)
-            if (days in 0..2) return true
-        } catch (_: Exception) {
-        }
-    }
-    return false
+    val date = AlarmHelper.parseExpirationDate(expiresAt) ?: return false
+    val days = ChronoUnit.DAYS.between(LocalDate.now(), date)
+    return days in 0..2
 }

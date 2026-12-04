@@ -17,6 +17,7 @@ import com.miclaro.manager.data.SessionExpiredException
 import com.miclaro.manager.data.SessionManager
 import com.miclaro.manager.ui.DashboardScreen
 import com.miclaro.manager.ui.LoginWebViewScreen
+import com.miclaro.manager.ui.PacksCatalogSheet
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -30,9 +31,11 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 val scope = rememberCoroutineScope()
                 var isLoggedIn by remember { mutableStateOf(sessionManager.hasSession()) }
+                var needsRelogin by remember { mutableStateOf(false) }
                 var lines by remember { mutableStateOf<List<ClaroLine>>(emptyList()) }
                 var isRefreshing by remember { mutableStateOf(false) }
                 var errorMessage by remember { mutableStateOf<String?>(null) }
+                var packsTarget by remember { mutableStateOf<ClaroLine?>(null) }
                 var showQuickWebView by remember { mutableStateOf(false) }
                 var quickWebViewUrl by remember { mutableStateOf(ClaroApiClient.HOME_URL) }
 
@@ -42,9 +45,9 @@ class MainActivity : ComponentActivity() {
                         errorMessage = null
                         try {
                             lines = apiClient.fetchLinesAndConsumptions()
-                        } catch (e: SessionExpiredException) {
-                            sessionManager.clearSession()
-                            isLoggedIn = false
+                            needsRelogin = false
+                        } catch (_: SessionExpiredException) {
+                            needsRelogin = true
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "Error al actualizar consumos"
                         } finally {
@@ -70,6 +73,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onLoginSuccess = { cookies ->
                             sessionManager.saveCookies(cookies)
+                            needsRelogin = false
                             isLoggedIn = true
                             showQuickWebView = false
                         }
@@ -78,20 +82,20 @@ class MainActivity : ComponentActivity() {
                     DashboardScreen(
                         lines = lines,
                         isRefreshing = isRefreshing,
+                        needsRelogin = needsRelogin,
                         errorMessage = errorMessage,
                         diagnosticText = apiClient.getDiagnosticSummary(),
                         onRefresh = { refreshLines() },
+                        onReloginClick = {
+                            sessionManager.clearSession()
+                            isLoggedIn = false
+                        },
                         onRechargeClick = {
                             quickWebViewUrl = ClaroApiClient.RECHARGE_URL
                             showQuickWebView = true
                         },
-                        onBuyPacksClick = {
-                            quickWebViewUrl = ClaroApiClient.PACKS_URL
-                            showQuickWebView = true
-                        },
-                        onBuyRecommendedPackClick = { packId ->
-                            quickWebViewUrl = ClaroApiClient.buyPackUrl(packId)
-                            showQuickWebView = true
+                        onBuyPacksClick = { line ->
+                            packsTarget = line
                         },
                         onOpenQuickWebView = {
                             quickWebViewUrl = ClaroApiClient.HOME_URL
@@ -102,9 +106,27 @@ class MainActivity : ComponentActivity() {
                             CookieManager.getInstance().flush()
                             sessionManager.clearSession()
                             lines = emptyList()
+                            needsRelogin = false
                             isLoggedIn = false
                         }
                     )
+
+                    packsTarget?.let { target ->
+                        PacksCatalogSheet(
+                            line = target,
+                            onDismiss = { packsTarget = null },
+                            onBuyPack = { pack ->
+                                packsTarget = null
+                                quickWebViewUrl = ClaroApiClient.buyPackUrl(pack.packId)
+                                showQuickWebView = true
+                            },
+                            onOpenFullWebCatalog = {
+                                packsTarget = null
+                                quickWebViewUrl = ClaroApiClient.PACKS_URL
+                                showQuickWebView = true
+                            }
+                        )
+                    }
                 }
             }
         }
