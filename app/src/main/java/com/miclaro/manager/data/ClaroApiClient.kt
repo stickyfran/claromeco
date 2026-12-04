@@ -43,6 +43,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         .build()
 
     private val callLog = mutableListOf<String>()
+    private val mimoSessionId = java.util.UUID.randomUUID().toString()
 
     private fun newRequest(url: String, extraHeaders: Map<String, String> = emptyMap()): Request.Builder {
         val cookies = sessionManager.getCookies()
@@ -58,6 +59,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             .header("Accept-Language", "es-AR,es;q=0.9")
             .header("Referer", "$BASE_URL/")
             .header("x-mimo-canal", "MIMO")
+            .header("X-Mimo-Session-Id", mimoSessionId)
 
         extraHeaders.forEach { (k, v) -> builder.header(k, v) }
         return builder
