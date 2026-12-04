@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,15 +29,14 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DataUsage
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Sms
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -134,11 +133,11 @@ fun DashboardScreen(
     isRefreshing: Boolean,
     needsRelogin: Boolean,
     isDarkMode: Boolean,
-    pinnedLineNumber: String?,
+    lineOrder: List<String>,
     errorMessage: String?,
     diagnosticText: String,
     onToggleDarkMode: () -> Unit,
-    onTogglePinLine: (String) -> Unit,
+    onMoveLine: (String, Int) -> Unit,
     onRefresh: () -> Unit,
     onReloginClick: () -> Unit,
     onRechargeClick: (ClaroLine) -> Unit,
@@ -152,11 +151,12 @@ fun DashboardScreen(
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
 
-    val sortedLines = remember(lines, pinnedLineNumber) {
-        if (pinnedLineNumber.isNullOrBlank()) {
+    val sortedLines = remember(lines, lineOrder) {
+        if (lineOrder.isEmpty()) {
             lines
         } else {
-            lines.sortedByDescending { it.lineNumber == pinnedLineNumber }
+            val rank = lineOrder.withIndex().associate { it.value to it.index }
+            lines.sortedBy { rank[it.lineNumber] ?: Int.MAX_VALUE }
         }
     }
 
@@ -249,7 +249,6 @@ fun DashboardScreen(
                     }
                 }
             } else {
-                val allAlerts = remember(sortedLines) { sortedLines.flatMap { evaluateLineAlerts(it) } }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -258,12 +257,6 @@ fun DashboardScreen(
                     if (needsRelogin) {
                         item {
                             ReloginBanner(palette = palette, onReloginClick = onReloginClick)
-                        }
-                    }
-
-                    if (allAlerts.isNotEmpty()) {
-                        item {
-                            SmartAlertsBanner(palette = palette, alerts = allAlerts)
                         }
                     }
 
@@ -277,13 +270,14 @@ fun DashboardScreen(
                         }
                     }
 
-                    items(sortedLines, key = { it.lineNumber }) { line ->
+                    itemsIndexed(sortedLines, key = { _, it -> it.lineNumber }) { index, line ->
                         LineCard(
                             line = line,
                             palette = palette,
-                            isPinned = line.lineNumber == pinnedLineNumber,
-                            alerts = evaluateLineAlerts(line),
-                            onTogglePin = { onTogglePinLine(line.lineNumber) },
+                            canMoveUp = index > 0,
+                            canMoveDown = index < sortedLines.lastIndex,
+                            onMoveUp = { onMoveLine(line.lineNumber, -1) },
+                            onMoveDown = { onMoveLine(line.lineNumber, 1) },
                             onSetAlarm = { title, exp -> alarmTarget = title to exp },
                             onBuyPacks = { onBuyPacksClick(line) },
                             onRecharge = { onRechargeClick(line) }
@@ -387,48 +381,13 @@ private fun ReloginBanner(palette: AppPalette, onReloginClick: () -> Unit) {
 }
 
 @Composable
-private fun SmartAlertsBanner(palette: AppPalette, alerts: List<LineAlert>) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.alertBg),
-        border = BorderStroke(1.dp, palette.amber.copy(alpha = 0.45f))
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = palette.amber
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Recordatorios (${alerts.size})",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.alertText
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            alerts.forEach { alert ->
-                Text(
-                    text = "• ${alert.alias} (${alert.lineNumber}): ${alert.message}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textPrimary
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-            }
-        }
-    }
-}
-
-@Composable
 private fun LineCard(
     line: ClaroLine,
     palette: AppPalette,
-    isPinned: Boolean,
-    alerts: List<LineAlert>,
-    onTogglePin: () -> Unit,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
     onSetAlarm: (String, String) -> Unit,
     onBuyPacks: () -> Unit,
     onRecharge: () -> Unit
@@ -439,10 +398,7 @@ private fun LineCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = palette.cardBg),
-        border = BorderStroke(
-            width = if (isPinned) 1.5.dp else 1.dp,
-            color = if (isPinned) palette.claroRed.copy(alpha = 0.7f) else palette.border
-        ),
+        border = BorderStroke(1.dp, palette.border),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -471,29 +427,12 @@ private fun LineCard(
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = line.alias,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary
-                            )
-                            if (isPinned) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
-                                    color = palette.claroRed.copy(alpha = 0.15f),
-                                    shape = RoundedCornerShape(6.dp)
-                                ) {
-                                    Text(
-                                        text = "FIJADA",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.claroRed,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
+                        Text(
+                            text = line.alias,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary
+                        )
                         Text(
                             text = "${line.lineNumber} • ${line.planName}",
                             style = MaterialTheme.typography.bodySmall,
@@ -503,13 +442,25 @@ private fun LineCard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onTogglePin) {
-                        Icon(
-                            imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = if (isPinned) "Desfijar línea" else "Fijar línea primero",
-                            tint = if (isPinned) palette.claroRed else palette.textSecondary
-                        )
+                    if (canMoveUp) {
+                        IconButton(onClick = onMoveUp, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                Icons.Default.KeyboardArrowUp,
+                                contentDescription = "Subir línea",
+                                tint = palette.textSecondary
+                            )
+                        }
                     }
+                    if (canMoveDown) {
+                        IconButton(onClick = onMoveDown, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                Icons.Default.KeyboardArrowDown,
+                                contentDescription = "Bajar línea",
+                                tint = palette.textSecondary
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
                     Surface(
                         color = palette.emerald.copy(alpha = 0.15f),
                         shape = RoundedCornerShape(10.dp)
@@ -521,26 +472,6 @@ private fun LineCard(
                             color = palette.emerald,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
-                    }
-                }
-            }
-
-            if (alerts.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Surface(
-                    color = palette.claroRed.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        alerts.forEach { alert ->
-                            Text(
-                                text = "⚠ ${alert.message}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.claroRed,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
                     }
                 }
             }

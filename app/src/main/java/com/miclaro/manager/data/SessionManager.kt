@@ -113,15 +113,14 @@ class SessionManager(context: Context) {
 
     fun getDomSnapshot(): String? = prefs.getString(KEY_DOM_SNAPSHOT, null)
 
-    fun savePinnedLine(lineNumber: String?) {
-        if (lineNumber.isNullOrBlank()) {
-            prefs.edit().remove(KEY_PINNED_LINE).apply()
-        } else {
-            prefs.edit().putString(KEY_PINNED_LINE, lineNumber).apply()
-        }
+    fun saveLineOrder(order: List<String>) {
+        prefs.edit().putString(KEY_LINE_ORDER, order.joinToString(",")).apply()
     }
 
-    fun getPinnedLine(): String? = prefs.getString(KEY_PINNED_LINE, null)
+    fun getLineOrder(): List<String> {
+        val raw = prefs.getString(KEY_LINE_ORDER, null) ?: return emptyList()
+        return raw.split(",").filter { it.isNotBlank() }
+    }
 
     fun setDarkMode(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_DARK_MODE, enabled).apply()
@@ -137,7 +136,7 @@ class SessionManager(context: Context) {
         private const val KEY_DOM_SNAPSHOT = "dom_snapshot"
         private const val KEY_USERNAME = "saved_username"
         private const val KEY_PASSWORD = "saved_password"
-        private const val KEY_PINNED_LINE = "pinned_line"
+        private const val KEY_LINE_ORDER = "line_order"
         private const val KEY_DARK_MODE = "dark_mode"
     }
 }

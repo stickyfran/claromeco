@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
                 var needsRelogin by remember { mutableStateOf(false) }
                 var isAutoRelogging by remember { mutableStateOf(false) }
                 var isDarkMode by remember { mutableStateOf(sessionManager.isDarkMode()) }
-                var pinnedLine by remember { mutableStateOf(sessionManager.getPinnedLine()) }
+                var lineOrder by remember { mutableStateOf(sessionManager.getLineOrder()) }
                 var lines by remember { mutableStateOf<List<ClaroLine>>(emptyList()) }
                 var isRefreshing by remember { mutableStateOf(false) }
                 var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
                         isRefreshing = isRefreshing,
                         needsRelogin = needsRelogin,
                         isDarkMode = isDarkMode,
-                        pinnedLineNumber = pinnedLine,
+                        lineOrder = lineOrder,
                         errorMessage = errorMessage,
                         diagnosticText = apiClient.getDiagnosticSummary(),
                         onToggleDarkMode = {
@@ -105,10 +105,22 @@ class MainActivity : ComponentActivity() {
                             isDarkMode = next
                             sessionManager.setDarkMode(next)
                         },
-                        onTogglePinLine = { lineNumber ->
-                            val next = if (pinnedLine == lineNumber) null else lineNumber
-                            pinnedLine = next
-                            sessionManager.savePinnedLine(next)
+                        onMoveLine = { lineNumber, delta ->
+                            val current = if (lineOrder.isEmpty()) {
+                                lines.map { it.lineNumber }
+                            } else {
+                                val existing = lineOrder.filter { num -> lines.any { it.lineNumber == num } }
+                                val missing = lines.map { it.lineNumber }.filter { it !in existing }
+                                existing + missing
+                            }.toMutableList()
+                            val idx = current.indexOf(lineNumber)
+                            val target = idx + delta
+                            if (idx >= 0 && target in current.indices) {
+                                current.removeAt(idx)
+                                current.add(target, lineNumber)
+                                lineOrder = current
+                                sessionManager.saveLineOrder(current)
+                            }
                         },
                         onRefresh = { refreshLines() },
                         onReloginClick = {
