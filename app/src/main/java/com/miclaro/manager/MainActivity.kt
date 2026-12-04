@@ -2,7 +2,6 @@ package com.miclaro.manager
 
 import android.os.Bundle
 import android.webkit.CookieManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
@@ -18,7 +17,6 @@ import com.miclaro.manager.data.SessionExpiredException
 import com.miclaro.manager.data.SessionManager
 import com.miclaro.manager.ui.DashboardScreen
 import com.miclaro.manager.ui.LoginWebViewScreen
-import com.miclaro.manager.ui.RechargeSheet
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -35,8 +33,6 @@ class MainActivity : ComponentActivity() {
                 var lines by remember { mutableStateOf<List<ClaroLine>>(emptyList()) }
                 var isRefreshing by remember { mutableStateOf(false) }
                 var errorMessage by remember { mutableStateOf<String?>(null) }
-                var rechargeTarget by remember { mutableStateOf<ClaroLine?>(null) }
-                var isSubmittingRecharge by remember { mutableStateOf(false) }
                 var showQuickWebView by remember { mutableStateOf(false) }
                 var quickWebViewUrl by remember { mutableStateOf(ClaroApiClient.HOME_URL) }
 
@@ -109,38 +105,6 @@ class MainActivity : ComponentActivity() {
                             isLoggedIn = false
                         }
                     )
-
-                    rechargeTarget?.let { target ->
-                        RechargeSheet(
-                            line = target,
-                            isSubmitting = isSubmittingRecharge,
-                            onDismiss = { rechargeTarget = null },
-                            onConfirmRecharge = { amount ->
-                                scope.launch {
-                                    isSubmittingRecharge = true
-                                    val result = apiClient.rechargeLine(target.lineNumber, amount)
-                                    isSubmittingRecharge = false
-                                    result.onSuccess { msg ->
-                                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
-                                        rechargeTarget = null
-                                        refreshLines()
-                                    }.onFailure { err ->
-                                        if (err is SessionExpiredException) {
-                                            sessionManager.clearSession()
-                                            rechargeTarget = null
-                                            isLoggedIn = false
-                                        } else {
-                                            Toast.makeText(
-                                                this@MainActivity,
-                                                err.message ?: "Error al recargar",
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                        }
-                                    }
-                                }
-                            }
-                        )
-                    }
                 }
             }
         }
