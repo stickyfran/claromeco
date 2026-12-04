@@ -226,11 +226,12 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                 }
             }
 
-            // 6. Full pack catalog (cached for 6h to keep refreshes fast & battery-efficient)
-            val availablePacks = if (shouldFetchCatalog) {
-                fetchAvailablePacksForLine(billNumber)
+            // 6. Full pack catalog + recharge offers (cached for 6h)
+            val (availablePacks, rechargeOffers) = if (shouldFetchCatalog) {
+                fetchAvailablePacksAndRecharges(billNumber)
             } else {
-                cachedByLine[billNumber]?.availablePacks.orEmpty()
+                val cached = cachedByLine[billNumber]
+                (cached?.availablePacks.orEmpty()) to (cached?.rechargeOffers.orEmpty())
             }
 
             lines.add(
@@ -244,6 +245,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                     consumptions = consumptions,
                     activePacks = packs,
                     availablePacks = availablePacks,
+                    rechargeOffers = rechargeOffers,
                     lastUpdated = now
                 )
             )
@@ -260,8 +262,9 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         lines
     }
 
-    private fun fetchAvailablePacksForLine(billNumber: String): List<AvailablePack> {
+    private fun fetchAvailablePacksAndRecharges(billNumber: String): Pair<List<AvailablePack>, List<RechargeOffer>> {
         val packMap = linkedMapOf<String, AvailablePack>()
+        val rechargeOffers = mutableListOf<RechargeOffer>()
         var ssoHtml = ""
 
         // Try SSO handoff to simple.claro.com.ar to get full SSR catalog (data-gprs-packs / data-sms-packs)
@@ -300,6 +303,50 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                         }
                     }
                 }
+
+                // Fetch real recharge amounts & benefits from simple.claro.com.ar
+                val amountsReq = Request.Builder()
+                    .url("https://simple.claro.com.ar/inicio/recharge-with-credit-card/amounts-offer?sessionOrigin=mimoPdc")
+                    .header(
+                        "User-Agent",
+                        "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                    )
+                    .build()
+                simpleClient.newCall(amountsReq).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val raw = resp.body?.string().orEmpty()
+                        if (raw.trimStart().startsWith("{")) {
+                            val arr = JSONObject(raw).optJSONArray("amounts") ?: JSONArray()
+                            for (i in 0 until arr.length()) {
+                                val a = arr.optJSONObject(i) ?: continue
+                                val id = a.optString("id").takeIf { it.isNotBlank() } ?: continue
+                                val amount = a.optDouble("amount", 0.0)
+                                val fmt = a.optString("formattedAmount", "$${amount.toInt()}")
+                                val bArr = a.optJSONArray("benefits") ?: JSONArray()
+                                val bList = mutableListOf<String>()
+                                var cb: String? = null
+                                for (j in 0 until bArr.length()) {
+                                    val b = bArr.optJSONObject(j) ?: continue
+                                    val desc = b.optString("description").takeIf { it.isNotBlank() && it != "null" }
+                                    if (b.optBoolean("cashback", false)) {
+                                        cb = desc
+                                    } else if (desc != null) {
+                                        bList.add(desc)
+                                    }
+                                }
+                                rechargeOffers.add(
+                                    RechargeOffer(
+                                        id = id,
+                                        amount = amount,
+                                        formattedAmount = fmt,
+                                        benefitsText = bList.joinToString(" • ").takeIf { it.isNotBlank() },
+                                        cashbackText = cb
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
             }
         } catch (_: Exception) {
         }
@@ -323,7 +370,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             }
         }
 
-        return packMap.values.toList()
+        return packMap.values.toList() to rechargeOffers
     }
 
     private fun mergePack(map: MutableMap<String, AvailablePack>, incoming: AvailablePack) {
@@ -547,7 +594,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
     }
 
     companion object {
-        const val CATALOG_SCHEMA_VERSION = 3
+        const val CATALOG_SCHEMA_VERSION = 4
         const val BASE_URL = "https://m-miclaro.claro.com.ar"
         const val HOME_URL = "$BASE_URL/home"
         const val PACKS_URL = "https://simple.claro.com.ar/inicio/?sessionOrigin=mimoPdc"

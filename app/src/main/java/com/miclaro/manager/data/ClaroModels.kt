@@ -10,6 +10,7 @@ data class ClaroLine(
     val consumptions: List<ConsumptionItem>,
     val activePacks: List<ActivePack>,
     val availablePacks: List<AvailablePack> = emptyList(),
+    val rechargeOffers: List<RechargeOffer> = emptyList(),
     val lastUpdated: String
 )
 
@@ -44,6 +45,14 @@ data class AvailablePack(
     val isEpic: Boolean = false,
     val hasRoaming: Boolean = false,
     val extraDetails: String? = null
+)
+
+data class RechargeOffer(
+    val id: String,
+    val amount: Double,
+    val formattedAmount: String,
+    val benefitsText: String? = null,
+    val cashbackText: String? = null
 )
 
 data class LineAlert(

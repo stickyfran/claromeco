@@ -26,6 +26,7 @@ import com.miclaro.manager.ui.DashboardScreen
 import com.miclaro.manager.ui.HiddenAutoReloginWebView
 import com.miclaro.manager.ui.LoginWebViewScreen
 import com.miclaro.manager.ui.PacksCatalogSheet
+import com.miclaro.manager.ui.RechargeCatalogSheet
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
                 var isRefreshing by remember { mutableStateOf(false) }
                 var errorMessage by remember { mutableStateOf<String?>(null) }
                 var packsTarget by remember { mutableStateOf<ClaroLine?>(null) }
+                var rechargeTarget by remember { mutableStateOf<ClaroLine?>(null) }
                 var showQuickWebView by remember { mutableStateOf(false) }
                 var quickWebViewUrl by remember { mutableStateOf(ClaroApiClient.HOME_URL) }
 
@@ -168,9 +170,8 @@ class MainActivity : ComponentActivity() {
                             sessionManager.clearSession()
                             isLoggedIn = false
                         },
-                        onRechargeClick = {
-                            quickWebViewUrl = ClaroApiClient.RECHARGE_URL
-                            showQuickWebView = true
+                        onRechargeClick = { line ->
+                            rechargeTarget = line
                         },
                         onBuyPacksClick = { line ->
                             packsTarget = line
@@ -228,6 +229,23 @@ class MainActivity : ComponentActivity() {
                             onOpenFullWebCatalog = {
                                 packsTarget = null
                                 quickWebViewUrl = ClaroApiClient.PACKS_URL
+                                showQuickWebView = true
+                            }
+                        )
+                    }
+
+                    rechargeTarget?.let { target ->
+                        RechargeCatalogSheet(
+                            line = target,
+                            onDismiss = { rechargeTarget = null },
+                            onSelectRecharge = { _ ->
+                                rechargeTarget = null
+                                quickWebViewUrl = ClaroApiClient.RECHARGE_URL
+                                showQuickWebView = true
+                            },
+                            onOpenFullRechargeWeb = {
+                                rechargeTarget = null
+                                quickWebViewUrl = ClaroApiClient.RECHARGE_URL
                                 showQuickWebView = true
                             }
                         )

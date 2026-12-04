@@ -189,6 +189,17 @@ class SessionManager(context: Context) {
                         })
                     }
                 })
+                put("rechargeOffers", JSONArray().apply {
+                    line.rechargeOffers.forEach { r ->
+                        put(JSONObject().apply {
+                            put("id", r.id)
+                            put("amount", r.amount)
+                            put("formattedAmount", r.formattedAmount)
+                            put("benefitsText", r.benefitsText ?: "")
+                            put("cashbackText", r.cashbackText ?: "")
+                        })
+                    }
+                })
             }
             arr.put(obj)
         }
@@ -250,6 +261,20 @@ class SessionManager(context: Context) {
                         )
                     )
                 }
+                val rechargeOffers = mutableListOf<RechargeOffer>()
+                val rArr = obj.optJSONArray("rechargeOffers") ?: JSONArray()
+                for (j in 0 until rArr.length()) {
+                    val r = rArr.getJSONObject(j)
+                    rechargeOffers.add(
+                        RechargeOffer(
+                            id = r.optString("id"),
+                            amount = r.optDouble("amount", 0.0),
+                            formattedAmount = r.optString("formattedAmount"),
+                            benefitsText = r.optString("benefitsText").takeIf { it.isNotBlank() },
+                            cashbackText = r.optString("cashbackText").takeIf { it.isNotBlank() }
+                        )
+                    )
+                }
                 list.add(
                     ClaroLine(
                         lineNumber = obj.optString("lineNumber"),
@@ -261,6 +286,7 @@ class SessionManager(context: Context) {
                         consumptions = consumptions,
                         activePacks = activePacks,
                         availablePacks = availablePacks,
+                        rechargeOffers = rechargeOffers,
                         lastUpdated = obj.optString("lastUpdated")
                     )
                 )
