@@ -3,9 +3,11 @@ package com.miclaro.manager.data
 import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import org.json.JSONObject
 
 /**
- * Stores and retrieves the Mi Claro session cookies securely.
+ * Stores and retrieves the Mi Claro session cookies, Bearer token (if any),
+ * discovered API endpoints, and captured payloads securely.
  */
 class SessionManager(context: Context) {
     private val masterKey = MasterKey.Builder(context)
@@ -28,19 +30,42 @@ class SessionManager(context: Context) {
 
     fun hasSession(): Boolean = !getCookies().isNullOrBlank()
 
+    fun saveBearerToken(token: String) {
+        prefs.edit().putString(KEY_BEARER_TOKEN, token).apply()
+    }
+
+    fun getBearerToken(): String? = prefs.getString(KEY_BEARER_TOKEN, null)
+
     fun clearSession() {
         prefs.edit()
             .remove(KEY_COOKIES)
-            .remove(KEY_LINES_JSON)
+            .remove(KEY_BEARER_TOKEN)
+            .remove(KEY_CAPTURED_MAP)
             .remove(KEY_DISCOVERED_URLS)
+            .remove(KEY_DOM_SNAPSHOT)
             .apply()
     }
 
-    fun saveCachedLinesJson(json: String) {
-        prefs.edit().putString(KEY_LINES_JSON, json).apply()
+    fun saveCapturedPayload(url: String, body: String) {
+        val current = getCapturedPayloads().toMutableMap()
+        current[url] = body.take(150_000) // keep within reasonable prefs size
+        val json = JSONObject()
+        current.forEach { (k, v) -> json.put(k, v) }
+        prefs.edit().putString(KEY_CAPTURED_MAP, json.toString()).apply()
+        addDiscoveredApiUrl(url)
     }
 
-    fun getCachedLinesJson(): String? = prefs.getString(KEY_LINES_JSON, null)
+    fun getCapturedPayloads(): Map<String, String> {
+        val raw = prefs.getString(KEY_CAPTURED_MAP, null) ?: return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val map = mutableMapOf<String, String>()
+            obj.keys().forEach { key -> map[key] = obj.optString(key) }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
 
     fun addDiscoveredApiUrl(url: String) {
         val current = getDiscoveredApiUrls().toMutableSet()
@@ -52,9 +77,17 @@ class SessionManager(context: Context) {
     fun getDiscoveredApiUrls(): Set<String> =
         prefs.getStringSet(KEY_DISCOVERED_URLS, emptySet()) ?: emptySet()
 
+    fun saveDomSnapshot(text: String) {
+        prefs.edit().putString(KEY_DOM_SNAPSHOT, text.take(50_000)).apply()
+    }
+
+    fun getDomSnapshot(): String? = prefs.getString(KEY_DOM_SNAPSHOT, null)
+
     companion object {
         private const val KEY_COOKIES = "session_cookies"
-        private const val KEY_LINES_JSON = "cached_lines_json"
+        private const val KEY_BEARER_TOKEN = "bearer_token"
+        private const val KEY_CAPTURED_MAP = "captured_payloads_map"
         private const val KEY_DISCOVERED_URLS = "discovered_api_urls"
+        private const val KEY_DOM_SNAPSHOT = "dom_snapshot"
     }
 }

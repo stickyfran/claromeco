@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
                         lines = lines,
                         isRefreshing = isRefreshing,
                         errorMessage = errorMessage,
+                        diagnosticText = apiClient.getDiagnosticSummary(),
                         onRefresh = { refreshLines() },
                         onRechargeClick = { line -> rechargeTarget = line },
                         onOpenQuickWebView = { showQuickWebView = true },

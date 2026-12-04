@@ -38,8 +38,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,11 +67,13 @@ fun DashboardScreen(
     lines: List<ClaroLine>,
     isRefreshing: Boolean,
     errorMessage: String?,
+    diagnosticText: String,
     onRefresh: () -> Unit,
     onRechargeClick: (ClaroLine) -> Unit,
     onOpenQuickWebView: () -> Unit,
     onLogout: () -> Unit
 ) {
+    var showDiagnostic by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -112,6 +121,14 @@ fun DashboardScreen(
                         ) {
                             Text("Reintentar")
                         }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(onClick = onOpenQuickWebView) {
+                            Text("Abrir Mi Claro Web (capturar datos)")
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TextButton(onClick = { showDiagnostic = true }) {
+                            Text("Ver diagnóstico")
+                        }
                     }
                 }
             } else {
@@ -148,6 +165,25 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+
+    if (showDiagnostic) {
+        AlertDialog(
+            onDismissRequest = { showDiagnostic = false },
+            title = { Text("Diagnóstico de sesión") },
+            text = {
+                Text(
+                    text = diagnosticText,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showDiagnostic = false }) {
+                    Text("Cerrar")
+                }
+            }
+        )
     }
 }
 

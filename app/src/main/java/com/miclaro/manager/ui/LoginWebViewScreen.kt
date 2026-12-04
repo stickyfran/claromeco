@@ -46,7 +46,34 @@ fun LoginWebViewScreen(
 ) {
     var isLoading by remember { mutableStateOf(true) }
     var captured by remember { mutableStateOf(false) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+
+    fun finishAndCapture() {
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.flush()
+        val cookies = cookieManager.getCookie(ClaroApiClient.BASE_URL)
+        webViewRef?.evaluateJavascript("document.body ? document.body.innerText : ''") { raw ->
+            val cleaned = raw?.trim('"')
+                ?.replace("\\n", "\n")
+                ?.replace("\\\"", "\"")
+                .orEmpty()
+            if (cleaned.isNotBlank()) {
+                sessionManager.saveDomSnapshot(cleaned)
+            }
+            if (!cookies.isNullOrBlank()) {
+                if (isQuickWebView) {
+                    sessionManager.saveCookies(cookies)
+                    onCloseQuickWebView()
+                } else if (!captured) {
+                    captured = true
+                    onLoginSuccess(cookies)
+                }
+            } else if (isQuickWebView) {
+                onCloseQuickWebView()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -68,18 +95,8 @@ fun LoginWebViewScreen(
                     }
                 },
                 actions = {
-                    if (isQuickWebView) {
-                        IconButton(onClick = {
-                            val cookieManager = CookieManager.getInstance()
-                            cookieManager.flush()
-                            val cookies = cookieManager.getCookie(ClaroApiClient.BASE_URL)
-                            if (!cookies.isNullOrBlank()) {
-                                sessionManager.saveCookies(cookies)
-                            }
-                            onCloseQuickWebView()
-                        }) {
-                            Icon(Icons.Default.Check, contentDescription = "Listo")
-                        }
+                    IconButton(onClick = { finishAndCapture() }) {
+                        Icon(Icons.Default.Check, contentDescription = "Continuar al Dashboard")
                     }
                 }
             )
@@ -102,6 +119,7 @@ fun LoginWebViewScreen(
                     factory = { context ->
                         CookieManager.getInstance().setAcceptCookie(true)
                         WebView(context).apply {
+                            webViewRef = this
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
 
@@ -109,13 +127,22 @@ fun LoginWebViewScreen(
                                 object {
                                     @JavascriptInterface
                                     fun onApiResponse(url: String, body: String) {
-                                        if (url.startsWith(ClaroApiClient.BASE_URL) &&
-                                            (body.contains("linea") || body.contains("line") ||
-                                                body.contains("consumo") || body.contains("pack") ||
-                                                body.contains("saldo"))
-                                        ) {
-                                            sessionManager.addDiscoveredApiUrl(url)
-                                            sessionManager.saveCachedLinesJson(body)
+                                        if (url.contains("claro.com.ar") || url.contains("claro.amx")) {
+                                            sessionManager.saveCapturedPayload(url, body)
+                                        }
+                                    }
+
+                                    @JavascriptInterface
+                                    fun onBearerToken(token: String) {
+                                        if (token.startsWith("Bearer ", ignoreCase = true)) {
+                                            sessionManager.saveBearerToken(token)
+                                        }
+                                    }
+
+                                    @JavascriptInterface
+                                    fun onDomText(text: String) {
+                                        if (text.isNotBlank()) {
+                                            sessionManager.saveDomSnapshot(text)
                                         }
                                     }
                                 },
@@ -134,43 +161,61 @@ fun LoginWebViewScreen(
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     isLoading = false
                                     if (url != null && url.startsWith(ClaroApiClient.BASE_URL)) {
-                                        // Inject XHR/fetch sniffer to discover internal Mi Claro APIs
                                         view?.evaluateJavascript(
                                             """
                                             (function() {
-                                                if (window.__claroHooked) return;
-                                                window.__claroHooked = true;
-                                                const origFetch = window.fetch;
-                                                window.fetch = async function(...args) {
-                                                    const resp = await origFetch.apply(this, args);
-                                                    try {
-                                                        const clone = resp.clone();
-                                                        const u = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
-                                                        clone.text().then(t => {
-                                                            if (t && (t.startsWith('{') || t.startsWith('['))) {
-                                                                window.ClaroBridge?.onApiResponse(new URL(u, location.origin).href, t);
-                                                            }
-                                                        }).catch(() => {});
-                                                    } catch(e) {}
-                                                    return resp;
-                                                };
-                                                const origOpen = XMLHttpRequest.prototype.open;
-                                                XMLHttpRequest.prototype.open = function(method, u) {
-                                                    this._claroUrl = u;
-                                                    return origOpen.apply(this, arguments);
-                                                };
-                                                const origSend = XMLHttpRequest.prototype.send;
-                                                XMLHttpRequest.prototype.send = function() {
-                                                    this.addEventListener('load', function() {
+                                                if (!window.__claroHooked) {
+                                                    window.__claroHooked = true;
+                                                    const origFetch = window.fetch;
+                                                    window.fetch = async function(...args) {
                                                         try {
-                                                            const t = this.responseText;
-                                                            if (t && (t.startsWith('{') || t.startsWith('['))) {
-                                                                window.ClaroBridge?.onApiResponse(new URL(this._claroUrl, location.origin).href, t);
-                                                            }
+                                                            const init = args[1] || {};
+                                                            const hdrs = init.headers || {};
+                                                            const auth = hdrs['Authorization'] || hdrs['authorization'];
+                                                            if (auth) window.ClaroBridge?.onBearerToken(auth);
                                                         } catch(e) {}
-                                                    });
-                                                    return origSend.apply(this, arguments);
-                                                };
+                                                        const resp = await origFetch.apply(this, args);
+                                                        try {
+                                                            const clone = resp.clone();
+                                                            const u = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+                                                            clone.text().then(t => {
+                                                                if (t && (t.trim().startsWith('{') || t.trim().startsWith('['))) {
+                                                                    window.ClaroBridge?.onApiResponse(new URL(u, location.origin).href, t);
+                                                                }
+                                                            }).catch(() => {});
+                                                        } catch(e) {}
+                                                        return resp;
+                                                    };
+                                                    const origOpen = XMLHttpRequest.prototype.open;
+                                                    XMLHttpRequest.prototype.open = function(method, u) {
+                                                        this._claroUrl = u;
+                                                        return origOpen.apply(this, arguments);
+                                                    };
+                                                    const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+                                                    XMLHttpRequest.prototype.setRequestHeader = function(k, v) {
+                                                        if (k && k.toLowerCase() === 'authorization') {
+                                                            window.ClaroBridge?.onBearerToken(v);
+                                                        }
+                                                        return origSetHeader.apply(this, arguments);
+                                                    };
+                                                    const origSend = XMLHttpRequest.prototype.send;
+                                                    XMLHttpRequest.prototype.send = function() {
+                                                        this.addEventListener('load', function() {
+                                                            try {
+                                                                const t = this.responseText;
+                                                                if (t && (t.trim().startsWith('{') || t.trim().startsWith('['))) {
+                                                                    window.ClaroBridge?.onApiResponse(new URL(this._claroUrl, location.origin).href, t);
+                                                                }
+                                                            } catch(e) {}
+                                                        });
+                                                        return origSend.apply(this, arguments);
+                                                    };
+                                                }
+                                                setTimeout(() => {
+                                                    if (document.body) {
+                                                        window.ClaroBridge?.onDomText(document.body.innerText || '');
+                                                    }
+                                                }, 3500);
                                             })();
                                             """.trimIndent(),
                                             null
@@ -180,18 +225,12 @@ fun LoginWebViewScreen(
                                     if (!isQuickWebView && !captured && url != null &&
                                         url.startsWith(ClaroApiClient.HOME_URL)
                                     ) {
-                                        // Wait 2.5s for SPA XHR calls to finish and be captured before leaving WebView
+                                        // Wait 4s for SPA XHR calls to finish and be captured before leaving WebView
                                         mainHandler.postDelayed({
                                             if (!captured) {
-                                                val cookieManager = CookieManager.getInstance()
-                                                cookieManager.flush()
-                                                val cookies = cookieManager.getCookie(ClaroApiClient.BASE_URL)
-                                                if (!cookies.isNullOrBlank()) {
-                                                    captured = true
-                                                    onLoginSuccess(cookies)
-                                                }
+                                                finishAndCapture()
                                             }
-                                        }, 2500L)
+                                        }, 4000L)
                                     }
                                 }
                             }
