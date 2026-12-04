@@ -27,7 +27,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -263,11 +268,26 @@ private fun injectKeycloakCredentialHook(
             const uInput = document.querySelector('#username, input[name="username"]');
             const pInput = document.querySelector('#password, input[name="password"]');
 
+            const captureNow = function() {
+                if (uInput && uInput.value) window.ClaroBridge?.onUsernameSubmitted(uInput.value);
+                if (pInput && pInput.value) window.ClaroBridge?.onPasswordSubmitted(pInput.value);
+            };
+
+            if (uInput && !uInput.__claroHooked) {
+                uInput.__claroHooked = true;
+                uInput.addEventListener('input', captureNow);
+                uInput.addEventListener('change', captureNow);
+            }
+            if (pInput && !pInput.__claroHooked) {
+                pInput.__claroHooked = true;
+                pInput.addEventListener('input', captureNow);
+                pInput.addEventListener('change', captureNow);
+            }
             if (form && !form.__claroCredHooked) {
                 form.__claroCredHooked = true;
-                form.addEventListener('submit', function() {
-                    if (uInput && uInput.value) window.ClaroBridge?.onUsernameSubmitted(uInput.value);
-                    if (pInput && pInput.value) window.ClaroBridge?.onPasswordSubmitted(pInput.value);
+                form.addEventListener('submit', captureNow);
+                form.querySelectorAll('button, input[type="submit"]').forEach(btn => {
+                    btn.addEventListener('click', captureNow);
                 });
             }
 
@@ -276,11 +296,15 @@ private fun injectKeycloakCredentialHook(
                     if (uInput && '$safeUser') {
                         uInput.value = '$safeUser';
                         uInput.dispatchEvent(new Event('input', { bubbles: true }));
-                        if (form) form.submit();
+                        const btn = document.querySelector('#kc-login, button[type="submit"], input[type="submit"]');
+                        if (btn) btn.click();
+                        else if (form) form.submit();
                     } else if (pInput && '$safePass') {
                         pInput.value = '$safePass';
                         pInput.dispatchEvent(new Event('input', { bubbles: true }));
-                        if (form) form.submit();
+                        const btn = document.querySelector('#kc-login, button[type="submit"], input[type="submit"]');
+                        if (btn) btn.click();
+                        else if (form) form.submit();
                     }
                 }, 400);
             }
@@ -288,6 +312,71 @@ private fun injectKeycloakCredentialHook(
         """.trimIndent(),
         null
     )
+}
+
+/**
+ * Silent 1dp WebView that automatically logs in using encrypted credentials
+ * without navigating away from the Dashboard.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun HiddenAutoReloginWebView(
+    sessionManager: SessionManager,
+    attempt: Int,
+    onSuccess: (String) -> Unit,
+    onTimeoutOrError: () -> Unit
+) {
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+
+    LaunchedEffect(attempt) {
+        delay(18_000L)
+        onTimeoutOrError()
+    }
+
+    Box(modifier = Modifier.size(1.dp)) {
+        AndroidView(
+            modifier = Modifier.size(1.dp),
+            factory = { context ->
+                val cm = CookieManager.getInstance()
+                cm.setAcceptCookie(true)
+                WebView(context).apply {
+                    cm.setAcceptThirdPartyCookies(this, true)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.databaseEnabled = true
+                    var done = false
+
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            if (done || url == null) return
+                            if (url.contains("ingreso.claro.com.ar")) {
+                                injectKeycloakCredentialHook(
+                                    view = view,
+                                    autoRelogin = true,
+                                    savedUser = sessionManager.getSavedUsername(),
+                                    savedPass = sessionManager.getSavedPassword()
+                                )
+                            } else if (url.startsWith(ClaroApiClient.BASE_URL) &&
+                                (url.contains("/home") || url.contains("/elegirservicio"))
+                            ) {
+                                mainHandler.postDelayed({
+                                    if (!done) {
+                                        cm.flush()
+                                        val cookies = cm.getCookie(ClaroApiClient.BASE_URL)
+                                        if (!cookies.isNullOrBlank()) {
+                                            done = true
+                                            onSuccess(cookies)
+                                        }
+                                    }
+                                }, 1200L)
+                            }
+                        }
+                    }
+                    loadUrl(ClaroApiClient.HOME_URL)
+                }
+            }
+        )
+    }
 }
 
 private fun injectClaroBridge(view: WebView?) {

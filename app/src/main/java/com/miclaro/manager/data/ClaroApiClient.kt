@@ -261,7 +261,8 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
     }
 
     private fun fetchAvailablePacksForLine(billNumber: String): List<AvailablePack> {
-        val packs = mutableListOf<AvailablePack>()
+        val packMap = linkedMapOf<String, AvailablePack>()
+        var ssoHtml = ""
 
         // Try SSO handoff to simple.claro.com.ar to get full SSR catalog (data-gprs-packs / data-sms-packs)
         try {
@@ -290,25 +291,94 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                     .build()
                 simpleClient.newCall(req).execute().use { resp ->
                     if (resp.isSuccessful) {
-                        val html = resp.body?.string().orEmpty()
-                        packs.addAll(parseSimpleCatalogAttr(html, "data-gprs-packs", "INTERNET"))
-                        packs.addAll(parseSimpleCatalogAttr(html, "data-sms-packs", "SMS"))
+                        ssoHtml = resp.body?.string().orEmpty()
+                        parseSimpleCatalogAttr(ssoHtml, "data-gprs-packs", "INTERNET").forEach {
+                            mergePack(packMap, it)
+                        }
+                        parseSimpleCatalogAttr(ssoHtml, "data-sms-packs", "SMS").forEach {
+                            mergePack(packMap, it)
+                        }
                     }
                 }
             }
         } catch (_: Exception) {
         }
 
-        // Also include recommended packs from /portal-de-compras/back/producto/packs/recommended
+        // Also merge recommended packs from /portal-de-compras/back/producto/packs/recommended
         val recJson = getJson(
             "$BASE_URL/portal-de-compras/back/producto/packs/recommended",
             mapOf("x-mimo-producto-bn" to billNumber)
         )
         if (!recJson.isNullOrBlank()) {
-            packs.addAll(parsePacksArrayJson(JSONObject(recJson).optJSONArray("packs")))
+            parsePacksArrayJson(JSONObject(recJson).optJSONArray("packs")).forEach {
+                mergePack(packMap, it)
+            }
         }
 
-        return packs.distinctBy { it.packId }
+        // Enrich every pack from SSR HTML cards (ÉPICO!, Roaming incluido, alt="5GB exclusivos")
+        if (ssoHtml.isNotBlank()) {
+            packMap.keys.toList().forEach { id ->
+                val cur = packMap[id] ?: return@forEach
+                packMap[id] = enrichPackFromHtml(cur, ssoHtml)
+            }
+        }
+
+        return packMap.values.toList()
+    }
+
+    private fun mergePack(map: MutableMap<String, AvailablePack>, incoming: AvailablePack) {
+        val existing = map[incoming.packId]
+        if (existing == null) {
+            map[incoming.packId] = incoming
+            return
+        }
+        val combinedExtra = listOfNotNull(existing.extraDetails, incoming.extraDetails)
+            .flatMap { it.split(" • ") }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" • ")
+            .takeIf { it.isNotBlank() }
+
+        map[incoming.packId] = existing.copy(
+            priceText = incoming.priceText.ifBlank { existing.priceText },
+            cashbackText = incoming.cashbackText ?: existing.cashbackText,
+            canBuyWithCredit = existing.canBuyWithCredit || incoming.canBuyWithCredit,
+            isEpic = existing.isEpic || incoming.isEpic,
+            hasRoaming = existing.hasRoaming || incoming.hasRoaming,
+            extraDetails = combinedExtra
+        )
+    }
+
+    private fun enrichPackFromHtml(pack: AvailablePack, html: String): AvailablePack {
+        val marker = "id=\"pack${pack.packId}\""
+        val idx = html.indexOf(marker)
+        if (idx < 0) return pack
+        val endIdx = (idx + 4500).coerceAtMost(html.length)
+        val snippet = html.substring(idx, endIdx)
+            .substringBefore("data-package-id=\"", missingDelimiterValue = html.substring(idx, endIdx))
+        val fullSnippet = html.substring(idx, (idx + 4500).coerceAtMost(html.length))
+            .let { s ->
+                val nextPack = s.indexOf("id=\"pack", startIndex = marker.length)
+                if (nextPack > 0) s.substring(0, nextPack) else s
+            }
+
+        val isEpic = pack.isEpic || fullSnippet.contains("ÉPICO", ignoreCase = true)
+        val hasRoaming = pack.hasRoaming || fullSnippet.contains("Roaming incluido", ignoreCase = true)
+        val extras = mutableListOf<String>()
+        pack.extraDetails?.split(" • ")?.forEach { if (it.isNotBlank()) extras.add(it.trim()) }
+
+        val altRegex = Regex("""alt="([^"]*(?:exclusiv|redes|música|video|whatsapp|gratis)[^"]*)"""", RegexOption.IGNORE_CASE)
+        altRegex.findAll(fullSnippet).forEach { m ->
+            val label = m.groupValues[1].trim()
+            if (label.isNotBlank()) extras.add(label)
+        }
+
+        return pack.copy(
+            isEpic = isEpic,
+            hasRoaming = hasRoaming,
+            extraDetails = extras.distinct().joinToString(" • ").takeIf { it.isNotBlank() }
+        )
     }
 
     private fun parseSimpleCatalogAttr(html: String, attrName: String, family: String): List<AvailablePack> {
@@ -477,7 +547,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
     }
 
     companion object {
-        const val CATALOG_SCHEMA_VERSION = 2
+        const val CATALOG_SCHEMA_VERSION = 3
         const val BASE_URL = "https://m-miclaro.claro.com.ar"
         const val HOME_URL = "$BASE_URL/home"
         const val PACKS_URL = "https://simple.claro.com.ar/inicio/?sessionOrigin=mimoPdc"

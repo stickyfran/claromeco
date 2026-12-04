@@ -23,6 +23,7 @@ import com.miclaro.manager.data.ClaroSyncWorker
 import com.miclaro.manager.data.SessionExpiredException
 import com.miclaro.manager.data.SessionManager
 import com.miclaro.manager.ui.DashboardScreen
+import com.miclaro.manager.ui.HiddenAutoReloginWebView
 import com.miclaro.manager.ui.LoginWebViewScreen
 import com.miclaro.manager.ui.PacksCatalogSheet
 import kotlinx.coroutines.launch
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 var isLoggedIn by remember { mutableStateOf(sessionManager.hasSession()) }
                 var needsRelogin by remember { mutableStateOf(false) }
-                var isAutoRelogging by remember { mutableStateOf(false) }
+                var autoReloginAttempt by remember { mutableStateOf(0) }
                 var isDarkMode by remember { mutableStateOf(sessionManager.isDarkMode()) }
                 val view = LocalView.current
                 SideEffect {
@@ -83,12 +84,12 @@ class MainActivity : ComponentActivity() {
                             lines = apiClient.fetchLinesAndConsumptions(forceCatalog = false)
                             needsRelogin = false
                         } catch (_: SessionExpiredException) {
-                            if (sessionManager.hasCredentials()) {
+                            if (sessionManager.hasCredentials() && autoReloginAttempt == 0) {
                                 CookieManager.getInstance().removeAllCookies(null)
                                 CookieManager.getInstance().flush()
                                 sessionManager.clearSession()
-                                isAutoRelogging = true
-                                isLoggedIn = false
+                                needsRelogin = false
+                                autoReloginAttempt = 1
                             } else {
                                 needsRelogin = true
                             }
@@ -111,7 +112,7 @@ class MainActivity : ComponentActivity() {
                         sessionManager = sessionManager,
                         initialUrl = if (showQuickWebView) quickWebViewUrl else ClaroApiClient.HOME_URL,
                         isQuickWebView = showQuickWebView,
-                        autoRelogin = isAutoRelogging && !showQuickWebView,
+                        autoRelogin = false,
                         onCloseQuickWebView = {
                             showQuickWebView = false
                             refreshLines()
@@ -119,7 +120,7 @@ class MainActivity : ComponentActivity() {
                         onLoginSuccess = { cookies ->
                             sessionManager.saveCookies(cookies)
                             needsRelogin = false
-                            isAutoRelogging = false
+                            autoReloginAttempt = 0
                             isLoggedIn = true
                             showQuickWebView = false
                         }
@@ -129,6 +130,7 @@ class MainActivity : ComponentActivity() {
                         lines = lines,
                         isRefreshing = isRefreshing,
                         needsRelogin = needsRelogin,
+                        autoReloginAttempt = autoReloginAttempt,
                         isDarkMode = isDarkMode,
                         lineOrder = lineOrder,
                         primaryPhoneLine = primaryPhoneLine,
@@ -164,7 +166,6 @@ class MainActivity : ComponentActivity() {
                         onRefresh = { refreshLines() },
                         onReloginClick = {
                             sessionManager.clearSession()
-                            isAutoRelogging = sessionManager.hasCredentials()
                             isLoggedIn = false
                         },
                         onRechargeClick = {
@@ -185,10 +186,35 @@ class MainActivity : ComponentActivity() {
                             sessionManager.saveCachedLines(emptyList())
                             lines = emptyList()
                             needsRelogin = false
-                            isAutoRelogging = false
+                            autoReloginAttempt = 0
                             isLoggedIn = false
                         }
                     )
+
+                    if (autoReloginAttempt in 1..2) {
+                        androidx.compose.runtime.key(autoReloginAttempt) {
+                            HiddenAutoReloginWebView(
+                                sessionManager = sessionManager,
+                                attempt = autoReloginAttempt,
+                                onSuccess = { cookies ->
+                                    sessionManager.saveCookies(cookies)
+                                    autoReloginAttempt = 0
+                                    needsRelogin = false
+                                    refreshLines()
+                                },
+                                onTimeoutOrError = {
+                                    if (autoReloginAttempt < 2) {
+                                        CookieManager.getInstance().removeAllCookies(null)
+                                        CookieManager.getInstance().flush()
+                                        autoReloginAttempt += 1
+                                    } else {
+                                        autoReloginAttempt = 0
+                                        needsRelogin = true
+                                    }
+                                }
+                            )
+                        }
+                    }
 
                     packsTarget?.let { target ->
                         PacksCatalogSheet(

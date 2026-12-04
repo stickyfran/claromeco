@@ -133,6 +133,7 @@ fun DashboardScreen(
     lines: List<ClaroLine>,
     isRefreshing: Boolean,
     needsRelogin: Boolean,
+    autoReloginAttempt: Int,
     isDarkMode: Boolean,
     lineOrder: List<String>,
     primaryPhoneLine: String?,
@@ -257,7 +258,11 @@ fun DashboardScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    if (needsRelogin) {
+                    if (autoReloginAttempt > 0) {
+                        item {
+                            AutoReloginBanner(palette = palette, attempt = autoReloginAttempt)
+                        }
+                    } else if (needsRelogin) {
                         item {
                             ReloginBanner(palette = palette, onReloginClick = onReloginClick)
                         }
@@ -344,6 +349,31 @@ fun DashboardScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun AutoReloginBanner(palette: AppPalette, attempt: Int) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.cardBg),
+        border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.6f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = "Refrescando sesión automáticamente (intento $attempt/2)...",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = palette.cyan
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+                color = palette.cyan,
+                trackColor = palette.border
+            )
+        }
     }
 }
 
