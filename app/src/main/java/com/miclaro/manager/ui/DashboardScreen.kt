@@ -53,8 +53,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -165,37 +163,7 @@ fun DashboardScreen(
     }
 
     Scaffold(
-        containerColor = palette.bg,
-        topBar = {
-            TopAppBar(
-                title = { Text("Mi Claro (${lines.size} líneas)", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (isDarkMode) Color(0xFF151820) else Color(0xFFDA291C),
-                    titleContentColor = Color.White,
-                    actionIconContentColor = Color.White
-                ),
-                actions = {
-                    IconButton(onClick = onToggleDarkMode) {
-                        Icon(
-                            if (isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = "Cambiar tema"
-                        )
-                    }
-                    IconButton(onClick = { showDiagnostic = true }) {
-                        Icon(Icons.Default.BugReport, contentDescription = "Ver diagnóstico")
-                    }
-                    IconButton(onClick = onOpenQuickWebView) {
-                        Icon(Icons.Default.Language, contentDescription = "Abrir web Mi Claro")
-                    }
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Actualizar")
-                    }
-                    IconButton(onClick = onLogout) {
-                        Icon(Icons.Default.Logout, contentDescription = "Cerrar sesión")
-                    }
-                }
-            )
-        }
+        containerColor = palette.bg
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -293,6 +261,19 @@ fun DashboardScreen(
                             onRecharge = { onRechargeClick(line) }
                         )
                     }
+
+                    item {
+                        BottomHeaderActionsCard(
+                            lineCount = lines.size,
+                            isDarkMode = isDarkMode,
+                            palette = palette,
+                            onToggleDarkMode = onToggleDarkMode,
+                            onOpenDiagnostic = { showDiagnostic = true },
+                            onOpenQuickWebView = onOpenQuickWebView,
+                            onRefresh = onRefresh,
+                            onLogout = onLogout
+                        )
+                    }
                 }
             }
         }
@@ -349,6 +330,79 @@ fun DashboardScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun BottomHeaderActionsCard(
+    lineCount: Int,
+    isDarkMode: Boolean,
+    palette: AppPalette,
+    onToggleDarkMode: () -> Unit,
+    onOpenDiagnostic: () -> Unit,
+    onOpenQuickWebView: () -> Unit,
+    onRefresh: () -> Unit,
+    onLogout: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.cardBg),
+        border = BorderStroke(1.dp, palette.border)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Mi Claro ($lineCount líneas)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onToggleDarkMode) {
+                    Icon(
+                        if (isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
+                        contentDescription = "Cambiar tema",
+                        tint = palette.textPrimary
+                    )
+                }
+                IconButton(onClick = onOpenDiagnostic) {
+                    Icon(
+                        Icons.Default.BugReport,
+                        contentDescription = "Ver diagnóstico",
+                        tint = palette.textPrimary
+                    )
+                }
+                IconButton(onClick = onOpenQuickWebView) {
+                    Icon(
+                        Icons.Default.Language,
+                        contentDescription = "Abrir web Mi Claro",
+                        tint = palette.textPrimary
+                    )
+                }
+                IconButton(onClick = onRefresh) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = "Actualizar",
+                        tint = palette.textPrimary
+                    )
+                }
+                IconButton(onClick = onLogout) {
+                    Icon(
+                        Icons.Default.Logout,
+                        contentDescription = "Cerrar sesión",
+                        tint = palette.claroRed
+                    )
+                }
+            }
+        }
     }
 }
 

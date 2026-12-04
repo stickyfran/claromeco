@@ -56,14 +56,14 @@ class MainActivity : ComponentActivity() {
                 SideEffect {
                     val controller = WindowCompat.getInsetsController(window, view)
                     if (isDarkMode) {
-                        window.statusBarColor = android.graphics.Color.parseColor("#151820")
+                        window.statusBarColor = android.graphics.Color.parseColor("#0F1115")
                         window.navigationBarColor = android.graphics.Color.parseColor("#0F1115")
                         controller.isAppearanceLightStatusBars = false
                         controller.isAppearanceLightNavigationBars = false
                     } else {
-                        window.statusBarColor = android.graphics.Color.parseColor("#DA291C")
+                        window.statusBarColor = android.graphics.Color.parseColor("#F5F6F8")
                         window.navigationBarColor = android.graphics.Color.parseColor("#F5F6F8")
-                        controller.isAppearanceLightStatusBars = false
+                        controller.isAppearanceLightStatusBars = true
                         controller.isAppearanceLightNavigationBars = true
                     }
                 }
