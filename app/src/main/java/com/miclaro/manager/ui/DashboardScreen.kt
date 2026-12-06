@@ -68,60 +68,55 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.miclaro.manager.data.ClaroLine
 import com.miclaro.manager.data.ConsumptionType
-import com.miclaro.manager.data.LineAlert
-import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 
 private data class AppPalette(
     val bg: Color,
-    val cardBg: Color,
-    val boxBg: Color,
-    val border: Color,
+    val surface: Color,
+    val surfaceRaised: Color,
+    val hairline: Color,
     val textPrimary: Color,
     val textSecondary: Color,
-    val claroRed: Color,
-    val cyan: Color,
-    val emerald: Color,
-    val amber: Color,
-    val alertBg: Color,
-    val alertText: Color
+    val textMuted: Color,
+    val accent: Color,
+    val primaryBtnBg: Color,
+    val primaryBtnText: Color,
+    val statusGood: Color
 )
 
 @Composable
 private fun rememberAppPalette(isDark: Boolean): AppPalette {
     return if (isDark) {
         AppPalette(
-            bg = Color(0xFF0F1115),
-            cardBg = Color(0xFF1A1D24),
-            boxBg = Color(0xFF222630),
-            border = Color(0xFF2D3240),
-            textPrimary = Color(0xFFF3F4F6),
-            textSecondary = Color(0xFF9CA3AF),
-            claroRed = Color(0xFFFF3B30),
-            cyan = Color(0xFF38BDF8),
-            emerald = Color(0xFF34D399),
-            amber = Color(0xFFFBBF24),
-            alertBg = Color(0xFF2D1E12),
-            alertText = Color(0xFFFCD34D)
+            bg = Color(0xFF111215),
+            surface = Color(0xFF181A1F),
+            surfaceRaised = Color(0xFF1F2228),
+            hairline = Color(0xFFFFFFFF).copy(alpha = 0.08f),
+            textPrimary = Color(0xFFECEEF2),
+            textSecondary = Color(0xFFA0A5B1),
+            textMuted = Color(0xFF6B707C),
+            accent = Color(0xFFDA291C),
+            primaryBtnBg = Color(0xFFECEEF2),
+            primaryBtnText = Color(0xFF111215),
+            statusGood = Color(0xFF4ADE80)
         )
     } else {
         AppPalette(
-            bg = Color(0xFFF5F6F8),
-            cardBg = Color(0xFFFFFFFF),
-            boxBg = Color(0xFFF8F9FB),
-            border = Color(0xFFE5E7EB),
-            textPrimary = Color(0xFF111827),
-            textSecondary = Color(0xFF6B7280),
-            claroRed = Color(0xFFDA291C),
-            cyan = Color(0xFF0284C7),
-            emerald = Color(0xFF059669),
-            amber = Color(0xFFD97706),
-            alertBg = Color(0xFFFFF3E0),
-            alertText = Color(0xFFE65100)
+            bg = Color(0xFFF6F6F7),
+            surface = Color(0xFFFFFFFF),
+            surfaceRaised = Color(0xFFF1F2F4),
+            hairline = Color(0xFF111215).copy(alpha = 0.08f),
+            textPrimary = Color(0xFF111215),
+            textSecondary = Color(0xFF525660),
+            textMuted = Color(0xFF838894),
+            accent = Color(0xFFDA291C),
+            primaryBtnBg = Color(0xFF111215),
+            primaryBtnText = Color(0xFFFFFFFF),
+            statusGood = Color(0xFF16A34A)
         )
     }
 }
@@ -191,39 +186,40 @@ fun DashboardScreen(
                     ) {
                         if (needsRelogin) {
                             Text(
-                                text = "Tu sesión de Mi Claro venció.",
+                                text = "Sesión de Mi Claro vencida",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 color = palette.textPrimary
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                             Button(
                                 onClick = onReloginClick,
-                                colors = ButtonDefaults.buttonColors(containerColor = palette.claroRed)
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.primaryBtnBg)
                             ) {
-                                Text("Renovar sesión", color = Color.White)
+                                Text("Renovar sesión", color = palette.primaryBtnText)
                             }
                         } else {
                             Text(
-                                text = errorMessage ?: "No se encontraron líneas todavía.",
+                                text = errorMessage ?: "No se encontraron líneas",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = palette.textPrimary
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Button(
                                 onClick = onRefresh,
-                                colors = ButtonDefaults.buttonColors(containerColor = palette.claroRed)
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.primaryBtnBg)
                             ) {
-                                Text("Reintentar", color = Color.White)
+                                Text("Reintentar", color = palette.primaryBtnText)
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(onClick = onOpenQuickWebView) {
-                            Text("Abrir Mi Claro Web", color = palette.textPrimary)
+                        TextButton(onClick = onOpenQuickWebView) {
+                            Text("Abrir Mi Claro Web", color = palette.textSecondary)
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
                         TextButton(onClick = { showDiagnostic = true }) {
-                            Text("Ver diagnóstico", color = palette.textSecondary)
+                            Text("Ver diagnóstico", color = palette.textMuted)
                         }
                     }
                 }
@@ -247,7 +243,7 @@ fun DashboardScreen(
                         item {
                             Text(
                                 text = errorMessage,
-                                color = palette.claroRed,
+                                color = palette.accent,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -293,8 +289,8 @@ fun DashboardScreen(
     alarmTarget?.let { (title, exp) ->
         AlertDialog(
             onDismissRequest = { alarmTarget = null },
-            title = { Text("Crear recordatorio") },
-            text = { Text("$title\nVence: $exp") },
+            title = { Text("Crear recordatorio", fontWeight = FontWeight.Medium) },
+            text = { Text("$title\nVence $exp") },
             dismissButton = {
                 TextButton(onClick = {
                     AlarmHelper.openClockAlarm(context, title, exp)
@@ -309,9 +305,10 @@ fun DashboardScreen(
                         AlarmHelper.openCalendarReminder(context, title, exp)
                         alarmTarget = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.claroRed)
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primaryBtnBg)
                 ) {
-                    Text("Agendar en Calendario", color = Color.White)
+                    Text("Agendar en Calendario", color = palette.primaryBtnText)
                 }
             }
         )
@@ -320,7 +317,7 @@ fun DashboardScreen(
     if (showDiagnostic) {
         AlertDialog(
             onDismissRequest = { showDiagnostic = false },
-            title = { Text("Diagnóstico de sesión") },
+            title = { Text("Diagnóstico de sesión", fontWeight = FontWeight.Medium) },
             text = {
                 Text(
                     text = diagnosticText,
@@ -354,44 +351,38 @@ private fun LoadingSkeletonCards(palette: AppPalette) {
         items(3) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = palette.cardBg),
-                border = BorderStroke(1.dp, palette.border)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = palette.surface),
+                border = BorderStroke(1.dp, palette.hairline)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
-                                .background(palette.boxBg)
+                                .background(palette.surfaceRaised)
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Box(
                                 modifier = Modifier
-                                    .width(120.dp)
+                                    .width(112.dp)
                                     .height(16.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(palette.boxBg)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(palette.surfaceRaised)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Box(
                                 modifier = Modifier
-                                    .width(160.dp)
+                                    .width(156.dp)
                                     .height(12.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(palette.boxBg)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(palette.surfaceRaised)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
-                        color = palette.claroRed,
-                        trackColor = palette.boxBg
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -400,15 +391,15 @@ private fun LoadingSkeletonCards(palette: AppPalette) {
                             modifier = Modifier
                                 .weight(1f)
                                 .height(84.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(palette.boxBg)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(palette.surfaceRaised)
                         )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(84.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(palette.boxBg)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(palette.surfaceRaised)
                         )
                     }
                 }
@@ -434,21 +425,23 @@ private fun BottomHeaderActionsCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.cardBg),
-        border = BorderStroke(1.dp, palette.border)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        border = BorderStroke(1.dp, palette.hairline)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Mi Claro ($lineCount líneas) • v$currentVersion",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
+                text = "Mi Claro ($lineCount líneas) · v$currentVersion",
+                style = MaterialTheme.typography.bodyMedium.merge(
+                    TextStyle(fontFeatureSettings = "tnum")
+                ),
+                fontWeight = FontWeight.Medium,
+                color = palette.textSecondary
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -458,64 +451,70 @@ private fun BottomHeaderActionsCard(
                     Icon(
                         if (isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
                         contentDescription = "Cambiar tema",
-                        tint = palette.textPrimary
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 IconButton(onClick = onOpenDiagnostic) {
                     Icon(
                         Icons.Default.BugReport,
                         contentDescription = "Ver diagnóstico",
-                        tint = palette.textPrimary
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 IconButton(onClick = onOpenQuickWebView) {
                     Icon(
                         Icons.Default.Language,
                         contentDescription = "Abrir web Mi Claro",
-                        tint = palette.textPrimary
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 IconButton(onClick = onRefresh) {
                     Icon(
                         Icons.Default.Refresh,
                         contentDescription = "Actualizar",
-                        tint = palette.textPrimary
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 IconButton(onClick = onLogout) {
                     Icon(
                         Icons.Default.Logout,
                         contentDescription = "Cerrar sesión",
-                        tint = palette.claroRed
+                        tint = palette.textMuted,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(
                 onClick = onCheckUpdate,
                 enabled = !isCheckingUpdate,
-                border = BorderStroke(1.dp, palette.border),
-                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, palette.hairline),
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
                     Icons.Default.SystemUpdate,
                     contentDescription = null,
-                    tint = palette.cyan,
+                    tint = palette.textSecondary,
                     modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isCheckingUpdate) (updateStatus ?: "Buscando actualización...") else "Buscar actualización (GitHub)",
-                    color = palette.textPrimary
+                    text = if (isCheckingUpdate) (updateStatus ?: "Buscando actualización") else "Buscar actualización",
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.Medium
                 )
             }
             if (!isCheckingUpdate && !updateStatus.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = updateStatus,
                     style = MaterialTheme.typography.labelSmall,
-                    color = palette.textSecondary
+                    color = palette.textMuted
                 )
             }
         }
@@ -526,22 +525,22 @@ private fun BottomHeaderActionsCard(
 private fun AutoReloginBanner(palette: AppPalette, attempt: Int) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.cardBg),
-        border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.6f))
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        border = BorderStroke(1.dp, palette.hairline)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "Refrescando sesión automáticamente (intento $attempt/2)...",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = palette.cyan
+                text = "Refrescando sesión automáticamente (intento $attempt/2)",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = palette.textPrimary
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
-                color = palette.cyan,
-                trackColor = palette.border
+                modifier = Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)),
+                color = palette.accent,
+                trackColor = palette.surfaceRaised
             )
         }
     }
@@ -551,35 +550,36 @@ private fun AutoReloginBanner(palette: AppPalette, attempt: Int) {
 private fun ReloginBanner(palette: AppPalette, onReloginClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.alertBg),
-        border = BorderStroke(1.dp, palette.claroRed.copy(alpha = 0.5f))
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        border = BorderStroke(1.dp, palette.hairline)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
                     text = "Sesión expirada",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.claroRed
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.textPrimary
                 )
                 Text(
-                    text = "Mostrando últimos datos guardados.",
+                    text = "Mostrando últimos datos guardados",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary
                 )
             }
             Button(
                 onClick = onReloginClick,
-                colors = ButtonDefaults.buttonColors(containerColor = palette.claroRed)
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primaryBtnBg)
             ) {
-                Text("Renovar", color = Color.White)
+                Text("Renovar", color = palette.primaryBtnText)
             }
         }
     }
@@ -603,13 +603,9 @@ private fun LineCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.cardBg),
-        border = BorderStroke(
-            width = if (isPrimaryPhone) 1.5.dp else 1.dp,
-            color = if (isPrimaryPhone) palette.cyan.copy(alpha = 0.7f) else palette.border
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        border = BorderStroke(1.dp, palette.hairline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -623,47 +619,49 @@ private fun LineCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
-                            .background(palette.claroRed.copy(alpha = 0.15f)),
+                            .background(palette.surfaceRaised),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = initial,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.claroRed
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.textPrimary
                         )
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = line.alias,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 color = palette.textPrimary
                             )
                             if (isPrimaryPhone) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
-                                    color = palette.cyan.copy(alpha = 0.15f),
-                                    shape = RoundedCornerShape(6.dp)
-                                ) {
-                                    Text(
-                                        text = "ESTE TEL.",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.cyan,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                    )
-                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.statusGood)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Este teléfono",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary
+                                )
                             }
                         }
                         Text(
-                            text = "${line.lineNumber} • ${line.planName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary
+                            text = "${line.lineNumber} · ${line.planName}",
+                            style = MaterialTheme.typography.bodySmall.merge(
+                                TextStyle(fontFeatureSettings = "tnum")
+                            ),
+                            color = palette.textMuted
                         )
                     }
                 }
@@ -672,9 +670,9 @@ private fun LineCard(
                     IconButton(onClick = onTogglePrimary, modifier = Modifier.size(32.dp)) {
                         Icon(
                             Icons.Default.PhoneAndroid,
-                            contentDescription = "Marcar como línea principal de este teléfono",
-                            tint = if (isPrimaryPhone) palette.cyan else palette.textSecondary,
-                            modifier = Modifier.size(18.dp)
+                            contentDescription = "Marcar como línea principal",
+                            tint = if (isPrimaryPhone) palette.textPrimary else palette.textMuted,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                     if (canMoveUp) {
@@ -682,7 +680,8 @@ private fun LineCard(
                             Icon(
                                 Icons.Default.KeyboardArrowUp,
                                 contentDescription = "Subir línea",
-                                tint = palette.textSecondary
+                                tint = palette.textMuted,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -691,22 +690,10 @@ private fun LineCard(
                             Icon(
                                 Icons.Default.KeyboardArrowDown,
                                 contentDescription = "Bajar línea",
-                                tint = palette.textSecondary
+                                tint = palette.textMuted,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Surface(
-                        color = palette.emerald.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(
-                            text = line.balance,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.emerald,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
                     }
                 }
             }
@@ -718,7 +705,7 @@ private fun LineCard(
                 onSetAlarm = onSetAlarm
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -726,31 +713,34 @@ private fun LineCard(
             ) {
                 Text(
                     text = "Act. ${line.lastUpdated}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.textSecondary
+                    style = MaterialTheme.typography.labelSmall.merge(
+                        TextStyle(fontFeatureSettings = "tnum")
+                    ),
+                    color = palette.textMuted
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = onBuyPacks,
-                        border = BorderStroke(1.dp, palette.border),
-                        shape = RoundedCornerShape(12.dp)
+                        border = BorderStroke(1.dp, palette.hairline),
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Icon(
                             Icons.Default.ShoppingBag,
                             contentDescription = null,
-                            tint = palette.textPrimary,
+                            tint = palette.textSecondary,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (line.availablePacks.isNotEmpty()) "Packs (${line.availablePacks.size})" else "Packs",
-                            color = palette.textPrimary
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                     Button(
                         onClick = onRecharge,
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.claroRed),
-                        shape = RoundedCornerShape(12.dp)
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Icon(
                             Icons.Default.AddCard,
@@ -758,8 +748,8 @@ private fun LineCard(
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Recargar", color = Color.White)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Recargar", color = Color.White, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -806,13 +796,12 @@ private fun FourSummaryBoxes(
                 modifier = Modifier.weight(1f),
                 palette = palette,
                 icon = Icons.Default.DataUsage,
-                accentColor = palette.cyan,
                 title = "Megas disponibles",
                 value = totalData,
                 progress = dataConsumption?.progress,
                 details = dataPacks.map { p ->
                     val tag = if (p.isInactive) " (Inact.)" else ""
-                    "• ${p.remaining} ${p.name}$tag"
+                    "${p.remaining} · ${p.name}$tag"
                 },
                 expiration = dataExp,
                 onAlarmClick = {
@@ -823,11 +812,10 @@ private fun FourSummaryBoxes(
                 modifier = Modifier.weight(1f),
                 palette = palette,
                 icon = Icons.Default.Call,
-                accentColor = palette.emerald,
                 title = "Minutos llamada",
                 value = voicePack?.remaining ?: "Sin pack",
                 progress = null,
-                details = if (voicePack != null) listOf("• ${voicePack.name}") else emptyList(),
+                details = if (voicePack != null) listOf(voicePack.name) else emptyList(),
                 expiration = voicePack?.expiresAt.orEmpty(),
                 onAlarmClick = {
                     val exp = voicePack?.expiresAt.orEmpty()
@@ -843,11 +831,10 @@ private fun FourSummaryBoxes(
                 modifier = Modifier.weight(1f),
                 palette = palette,
                 icon = Icons.Default.Sms,
-                accentColor = palette.amber,
                 title = "SMS",
                 value = smsPack?.remaining ?: "Sin pack",
                 progress = null,
-                details = if (smsPack != null) listOf("• ${smsPack.name}") else emptyList(),
+                details = if (smsPack != null) listOf(smsPack.name) else emptyList(),
                 expiration = smsPack?.expiresAt.orEmpty(),
                 onAlarmClick = {
                     val exp = smsPack?.expiresAt.orEmpty()
@@ -859,11 +846,10 @@ private fun FourSummaryBoxes(
                 modifier = Modifier.weight(1f),
                 palette = palette,
                 icon = Icons.Default.AccountBalanceWallet,
-                accentColor = palette.emerald,
-                title = "Saldo / Beneficios",
+                title = "Saldo y beneficios",
                 value = line.balance,
                 progress = null,
-                details = if (waPack != null) listOf("• WhatsApp Gratis (${waPack.expiresAt})") else emptyList(),
+                details = if (waPack != null) listOf("WhatsApp Gratis (${waPack.expiresAt})") else emptyList(),
                 expiration = saldoExp,
                 onAlarmClick = {
                     if (saldoExp.isNotBlank()) onSetAlarm("Saldo/WhatsApp ${line.alias}", saldoExp)
@@ -878,7 +864,6 @@ private fun SummaryBox(
     modifier: Modifier = Modifier,
     palette: AppPalette,
     icon: ImageVector,
-    accentColor: Color,
     title: String,
     value: String,
     progress: Float?,
@@ -888,138 +873,77 @@ private fun SummaryBox(
 ) {
     Surface(
         modifier = modifier,
-        color = palette.boxBg,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, palette.border)
+        color = palette.surfaceRaised,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, palette.hairline)
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = accentColor,
+                    tint = palette.textMuted,
                     modifier = Modifier.size(14.dp)
                 )
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textSecondary
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium.merge(
+                    TextStyle(fontFeatureSettings = "tnum")
+                ),
+                fontWeight = FontWeight.SemiBold,
                 color = palette.textPrimary
             )
             if (progress != null) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                    color = accentColor,
-                    trackColor = palette.border
+                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+                    color = palette.accent,
+                    trackColor = palette.hairline
                 )
             }
             if (details.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 details.take(3).forEach { d ->
                     Text(
                         text = d,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.merge(
+                            TextStyle(fontFeatureSettings = "tnum")
+                        ),
                         color = palette.textSecondary
                     )
                 }
             }
             if (expiration.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    color = palette.claroRed.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(6.dp),
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.clickable { onAlarmClick() }
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Alarm,
-                            contentDescription = "Alarma",
-                            tint = palette.claroRed,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "Vence $expiration",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.claroRed
-                        )
-                    }
+                    Icon(
+                        Icons.Default.Alarm,
+                        contentDescription = "Alarma",
+                        tint = palette.textMuted,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Vence $expiration",
+                        style = MaterialTheme.typography.labelSmall.merge(
+                            TextStyle(fontFeatureSettings = "tnum")
+                        ),
+                        color = palette.textMuted
+                    )
                 }
             }
         }
     }
-}
-
-private fun evaluateLineAlerts(line: ClaroLine): List<LineAlert> {
-    val alerts = mutableListOf<LineAlert>()
-
-    line.consumptions.forEach { item ->
-        if (item.type == ConsumptionType.DATA && item.progress <= 0.20f) {
-            alerts.add(
-                LineAlert(
-                    lineNumber = line.lineNumber,
-                    alias = line.alias,
-                    message = "Low megas: quedan ${item.remainingText} de ${item.totalText}",
-                    isCritical = item.progress <= 0.10f
-                )
-            )
-        } else if (item.progress <= 0.15f) {
-            alerts.add(
-                LineAlert(
-                    lineNumber = line.lineNumber,
-                    alias = line.alias,
-                    message = "${item.label} bajo (${item.remainingText} disponibles)",
-                    isCritical = item.progress <= 0.05f
-                )
-            )
-        }
-    }
-
-    line.activePacks.forEach { pack ->
-        if (isExpiringSoon(pack.expiresAt)) {
-            alerts.add(
-                LineAlert(
-                    lineNumber = line.lineNumber,
-                    alias = line.alias,
-                    message = "Pack '${pack.name}' por vencer (${pack.expiresAt})",
-                    isCritical = true
-                )
-            )
-        } else if (pack.progress <= 0.15f && !pack.isInactive) {
-            alerts.add(
-                LineAlert(
-                    lineNumber = line.lineNumber,
-                    alias = line.alias,
-                    message = "Pack '${pack.name}' casi agotado (${pack.remaining})",
-                    isCritical = false
-                )
-            )
-        }
-    }
-
-    return alerts
-}
-
-private fun isExpiringSoon(expiresAt: String): Boolean {
-    if (expiresAt.isBlank()) return false
-    val lower = expiresAt.lowercase()
-    if (lower.contains("hoy") || lower.contains("mañana") || lower.contains("hs") || lower.contains("hora")) {
-        return true
-    }
-    val date = AlarmHelper.parseExpirationDate(expiresAt) ?: return false
-    val days = ChronoUnit.DAYS.between(LocalDate.now(), date)
-    return days in 0..2
 }
