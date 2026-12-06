@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -135,12 +136,16 @@ fun DashboardScreen(
     isDarkMode: Boolean,
     lineOrder: List<String>,
     primaryPhoneLine: String?,
+    currentVersion: String,
+    updateStatus: String?,
+    isCheckingUpdate: Boolean,
     errorMessage: String?,
     diagnosticText: String,
     onToggleDarkMode: () -> Unit,
     onMoveLine: (String, Int) -> Unit,
     onTogglePrimaryLine: (String) -> Unit,
     onRefresh: () -> Unit,
+    onCheckUpdate: () -> Unit,
     onReloginClick: () -> Unit,
     onRechargeClick: (ClaroLine) -> Unit,
     onBuyPacksClick: (ClaroLine) -> Unit,
@@ -173,7 +178,9 @@ fun DashboardScreen(
                 .background(palette.bg)
                 .padding(padding)
         ) {
-            if (sortedLines.isEmpty() && !isRefreshing) {
+            if (sortedLines.isEmpty() && isRefreshing) {
+                LoadingSkeletonCards(palette = palette)
+            } else if (sortedLines.isEmpty() && !isRefreshing) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -267,10 +274,14 @@ fun DashboardScreen(
                             lineCount = lines.size,
                             isDarkMode = isDarkMode,
                             palette = palette,
+                            currentVersion = currentVersion,
+                            updateStatus = updateStatus,
+                            isCheckingUpdate = isCheckingUpdate,
                             onToggleDarkMode = onToggleDarkMode,
                             onOpenDiagnostic = { showDiagnostic = true },
                             onOpenQuickWebView = onOpenQuickWebView,
                             onRefresh = onRefresh,
+                            onCheckUpdate = onCheckUpdate,
                             onLogout = onLogout
                         )
                     }
@@ -334,14 +345,91 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun LoadingSkeletonCards(palette: AppPalette) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        items(3) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = palette.cardBg),
+                border = BorderStroke(1.dp, palette.border)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(palette.boxBg)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .width(120.dp)
+                                    .height(16.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(palette.boxBg)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(160.dp)
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(palette.boxBg)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+                        color = palette.claroRed,
+                        trackColor = palette.boxBg
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(84.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.boxBg)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(84.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.boxBg)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BottomHeaderActionsCard(
     lineCount: Int,
     isDarkMode: Boolean,
     palette: AppPalette,
+    currentVersion: String,
+    updateStatus: String?,
+    isCheckingUpdate: Boolean,
     onToggleDarkMode: () -> Unit,
     onOpenDiagnostic: () -> Unit,
     onOpenQuickWebView: () -> Unit,
     onRefresh: () -> Unit,
+    onCheckUpdate: () -> Unit,
     onLogout: () -> Unit
 ) {
     Card(
@@ -355,7 +443,7 @@ private fun BottomHeaderActionsCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Mi Claro ($lineCount líneas)",
+                text = "Mi Claro ($lineCount líneas) • v$currentVersion",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = palette.textPrimary
@@ -401,6 +489,34 @@ private fun BottomHeaderActionsCard(
                         tint = palette.claroRed
                     )
                 }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onCheckUpdate,
+                enabled = !isCheckingUpdate,
+                border = BorderStroke(1.dp, palette.border),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    Icons.Default.SystemUpdate,
+                    contentDescription = null,
+                    tint = palette.cyan,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isCheckingUpdate) (updateStatus ?: "Buscando actualización...") else "Buscar actualización (GitHub)",
+                    color = palette.textPrimary
+                )
+            }
+            if (!isCheckingUpdate && !updateStatus.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = updateStatus,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary
+                )
             }
         }
     }

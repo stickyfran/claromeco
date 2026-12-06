@@ -151,6 +151,7 @@ fun LoginWebViewScreen(
                         cm.setAcceptCookie(true)
                         WebView(context).apply {
                             webViewHolder[0] = this
+                            setBackgroundColor(android.graphics.Color.parseColor("#0F1115"))
                             cm.setAcceptThirdPartyCookies(this, true)
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
@@ -253,7 +254,7 @@ fun LoginWebViewScreen(
     }
 }
 
-private fun injectKeycloakCredentialHook(
+fun injectKeycloakCredentialHook(
     view: WebView?,
     autoRelogin: Boolean,
     savedUser: String?,

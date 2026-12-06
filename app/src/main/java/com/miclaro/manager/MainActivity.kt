@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.miclaro.manager.data.AppUpdater
 import com.miclaro.manager.data.ClaroApiClient
 import com.miclaro.manager.data.ClaroLine
 import com.miclaro.manager.data.ClaroSyncWorker
@@ -77,6 +78,9 @@ class MainActivity : ComponentActivity() {
                 var rechargeTarget by remember { mutableStateOf<ClaroLine?>(null) }
                 var showQuickWebView by remember { mutableStateOf(false) }
                 var quickWebViewUrl by remember { mutableStateOf(ClaroApiClient.HOME_URL) }
+                var updateStatus by remember { mutableStateOf<String?>(null) }
+                var isCheckingUpdate by remember { mutableStateOf(false) }
+                val currentVersion = remember { AppUpdater.getCurrentVersionName(applicationContext) }
 
                 fun refreshLines() {
                     scope.launch {
@@ -136,6 +140,9 @@ class MainActivity : ComponentActivity() {
                         isDarkMode = isDarkMode,
                         lineOrder = lineOrder,
                         primaryPhoneLine = primaryPhoneLine,
+                        currentVersion = currentVersion,
+                        updateStatus = updateStatus,
+                        isCheckingUpdate = isCheckingUpdate,
                         errorMessage = errorMessage,
                         diagnosticText = apiClient.getDiagnosticSummary(),
                         onToggleDarkMode = {
@@ -166,6 +173,21 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onRefresh = { refreshLines() },
+                        onCheckUpdate = {
+                            scope.launch {
+                                isCheckingUpdate = true
+                                try {
+                                    val res = AppUpdater.checkAndInstallLatest(applicationContext) { status ->
+                                        updateStatus = status
+                                    }
+                                    updateStatus = res.message
+                                } catch (e: Exception) {
+                                    updateStatus = "Error: ${e.message}"
+                                } finally {
+                                    isCheckingUpdate = false
+                                }
+                            }
+                        },
                         onReloginClick = {
                             sessionManager.clearSession()
                             isLoggedIn = false

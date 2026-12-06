@@ -55,12 +55,33 @@ class ClaroSyncWorker(
             }
             Result.success()
         } catch (_: SessionExpiredException) {
+            // Try silent 2-attempt headless auto-relogin in background without user interaction
+            val relogged = HeadlessAuthHelper.tryAutoRelogin(applicationContext, sessionManager)
+            if (relogged) {
+                return try {
+                    val refreshedLines = ClaroApiClient(sessionManager).fetchLinesAndConsumptions(forceCatalog = false)
+                    val primaryLine = sessionManager.getPrimaryPhoneLine()
+                    val targetLines = if (!primaryLine.isNullOrBlank()) {
+                        refreshedLines.filter { it.lineNumber == primaryLine }
+                    } else {
+                        refreshedLines
+                    }
+                    targetLines.forEach { line ->
+                        checkLowMegas(sessionManager, line)
+                        checkExpiringSoon(sessionManager, line)
+                    }
+                    Result.success()
+                } catch (_: Exception) {
+                    Result.retry()
+                }
+            }
+
             val key = "session_expired"
             if (!sessionManager.wasNotifiedToday(key)) {
                 sendNotification(
                     id = 9991,
                     title = "Sesión de Mi Claro vencida",
-                    body = "Abrí la app para renovar automáticamente la sesión en segundo plano."
+                    body = "Abrí la app para renovar la sesión."
                 )
                 sessionManager.markNotifiedToday(key)
             }
