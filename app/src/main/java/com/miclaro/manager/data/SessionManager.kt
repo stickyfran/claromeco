@@ -180,6 +180,11 @@ class SessionManager(context: Context) {
                             put("packId", a.packId)
                             put("description", a.description)
                             put("priceText", a.priceText)
+                            put("priceAmount", a.priceAmount)
+                            put("offerType", a.offerType)
+                            put("hasCashbackFlag", a.hasCashbackFlag)
+                            put("isRenewable", a.isRenewable)
+                            put("isNightPack", a.isNightPack)
                             put("cashbackText", a.cashbackText ?: "")
                             put("canBuyWithCredit", a.canBuyWithCredit)
                             put("family", a.family)
@@ -252,6 +257,11 @@ class SessionManager(context: Context) {
                             packId = a.optString("packId"),
                             description = a.optString("description"),
                             priceText = a.optString("priceText"),
+                            priceAmount = a.optDouble("priceAmount", 0.0),
+                            offerType = a.optString("offerType"),
+                            hasCashbackFlag = a.optBoolean("hasCashbackFlag", false),
+                            isRenewable = a.optBoolean("isRenewable", false),
+                            isNightPack = a.optBoolean("isNightPack", false),
                             cashbackText = a.optString("cashbackText").takeIf { it.isNotBlank() },
                             canBuyWithCredit = a.optBoolean("canBuyWithCredit", false),
                             family = a.optString("family", "INTERNET"),

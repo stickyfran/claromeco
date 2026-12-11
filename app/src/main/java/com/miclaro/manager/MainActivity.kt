@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import android.webkit.CookieManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -240,18 +241,25 @@ class MainActivity : ComponentActivity() {
                     }
 
                     packsTarget?.let { target ->
+                        var confirmPack by remember { mutableStateOf<com.miclaro.manager.data.AvailablePack?>(null) }
+                        var isBuyingPack by remember { mutableStateOf(false) }
+
                         PacksCatalogSheet(
                             line = target,
                             onDismiss = { packsTarget = null },
                             onBuyPack = { pack ->
-                                val lineNum = target.lineNumber
-                                packsTarget = null
-                                scope.launch {
-                                    quickWebViewUrl = apiClient.resolveSsoUrl(
-                                        lineNum,
-                                        "/inicio/compra-pack?packId=${pack.packId}&sessionOrigin=mimoPdc"
-                                    )
-                                    showQuickWebView = true
+                                if (pack.canBuyWithCredit) {
+                                    confirmPack = pack
+                                } else {
+                                    val lineNum = target.lineNumber
+                                    packsTarget = null
+                                    scope.launch {
+                                        quickWebViewUrl = apiClient.resolveSsoUrl(
+                                            lineNum,
+                                            "/inicio/compra-pack?packId=${pack.packId}&sessionOrigin=mimoPdc"
+                                        )
+                                        showQuickWebView = true
+                                    }
                                 }
                             },
                             onOpenFullWebCatalog = {
@@ -266,6 +274,52 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         )
+
+                        confirmPack?.let { pack ->
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { if (!isBuyingPack) confirmPack = null },
+                                title = { androidx.compose.material3.Text("Confirmar compra con saldo") },
+                                text = {
+                                    androidx.compose.material3.Text(
+                                        "¿Confirmás comprar '${pack.description}' por ${pack.priceText} usando el saldo de ${target.alias} (${target.lineNumber})?"
+                                    )
+                                },
+                                dismissButton = {
+                                    androidx.compose.material3.TextButton(
+                                        enabled = !isBuyingPack,
+                                        onClick = { confirmPack = null }
+                                    ) {
+                                        androidx.compose.material3.Text("Cancelar")
+                                    }
+                                },
+                                confirmButton = {
+                                    androidx.compose.material3.Button(
+                                        enabled = !isBuyingPack,
+                                        onClick = {
+                                            scope.launch {
+                                                isBuyingPack = true
+                                                val res = apiClient.buyPackWithBalance(target.lineNumber, pack)
+                                                isBuyingPack = false
+                                                res.onSuccess { msg ->
+                                                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                                                    confirmPack = null
+                                                    packsTarget = null
+                                                    refreshLines()
+                                                }.onFailure { err ->
+                                                    Toast.makeText(
+                                                        this@MainActivity,
+                                                        err.message ?: "Error al comprar pack",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
+                                            }
+                                        }
+                                    ) {
+                                        androidx.compose.material3.Text(if (isBuyingPack) "Comprando..." else "Confirmar")
+                                    }
+                                }
+                            )
+                        }
                     }
 
                     rechargeTarget?.let { target ->

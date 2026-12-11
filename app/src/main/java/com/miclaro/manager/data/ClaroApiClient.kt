@@ -6,8 +6,10 @@ import kotlinx.coroutines.withContext
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -262,6 +264,65 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         lines
     }
 
+    suspend fun buyPackWithBalance(billNumber: String, pack: AvailablePack): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                // 1. Authenticate simpleClient for this exact line via SSO handoff
+                val ssoUrl = resolveSsoUrl(billNumber, "/inicio/?sessionOrigin=mimoPdc")
+                simpleClient.newCall(
+                    Request.Builder()
+                        .url(ssoUrl)
+                        .header(
+                            "User-Agent",
+                            "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                        )
+                        .build()
+                ).execute().close()
+
+                // 2. Execute native POST /inicio/buy/pack with paymentType = "SALDO"
+                val payload = JSONObject().apply {
+                    put("packId", pack.packId)
+                    put("packOfferType", pack.offerType.ifBlank { JSONObject.NULL })
+                    put("packageDescription", pack.description)
+                    put("packageFamily", pack.family)
+                    put("packageValue", pack.priceText)
+                    put("packageValueAmount", pack.priceAmount)
+                    put("hasCashback", pack.hasCashbackFlag)
+                    put("isRenewable", pack.isRenewable)
+                    put("isNightPack", pack.isNightPack)
+                    put("loanAmount", JSONObject.NULL)
+                    put("paymentType", "SALDO")
+                    put("pixelTransactionId", java.util.UUID.randomUUID().toString())
+                    put("mcc", JSONObject.NULL)
+                    put("roamingOfferApplies", pack.hasRoaming)
+                }.toString()
+
+                val postReq = Request.Builder()
+                    .url("https://simple.claro.com.ar/inicio/buy/pack?sessionOrigin=mimoPdc")
+                    .post(payload.toRequestBody("application/json".toMediaType()))
+                    .header("Accept", "application/json")
+                    .header("Content-Type", "application/json")
+                    .header("Referer", "https://simple.claro.com.ar/inicio/compra-pack?packId=${pack.packId}&sessionOrigin=mimoPdc")
+                    .header(
+                        "User-Agent",
+                        "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                    )
+                    .build()
+
+                simpleClient.newCall(postReq).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        throw IllegalStateException("Error HTTP ${resp.code} al comprar pack")
+                    }
+                    val ok = body.trimStart().startsWith("{") && JSONObject(body).optBoolean("success", false)
+                    if (!ok) {
+                        throw IllegalStateException("Claro rechazó la compra: ${body.take(150)}")
+                    }
+                    "¡Pack '${pack.description}' comprado con saldo para $billNumber!"
+                }
+            }
+        }
+
     suspend fun resolveSsoUrl(billNumber: String, targetPath: String): String = withContext(Dispatchers.IO) {
         try {
             val encodedTarget = URLEncoder.encode(targetPath, "UTF-8")
@@ -476,7 +537,11 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             val desc = p.optString("description", packId)
             val priceObj = p.optJSONObject("price")
             val priceText = priceObj?.optString("valueToShow").orEmpty()
+            val priceAmount = priceObj?.optDouble("amount", 0.0) ?: 0.0
+            val offerType = p.optString("offerType").takeIf { it != "null" }.orEmpty()
             val hasCashback = p.optBoolean("hasCashback", false)
+            val isRenewable = p.optBoolean("isRenewable", false)
+            val isNightPack = p.optBoolean("isNightPack", false)
             val cbPct = p.optString("cashbackPercentageToShow").takeIf { it.isNotBlank() && it != "null" }
             val canCredit = p.optBoolean("canBeBoughtWithCredit", false)
             val family = p.optString("packageFamily", defaultFamily)
@@ -505,6 +570,11 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                     packId = packId,
                     description = desc,
                     priceText = priceText,
+                    priceAmount = priceAmount,
+                    offerType = offerType,
+                    hasCashbackFlag = hasCashback,
+                    isRenewable = isRenewable,
+                    isNightPack = isNightPack,
                     cashbackText = if (hasCashback && cbPct != null) "$cbPct% cashback" else null,
                     canBuyWithCredit = canCredit,
                     family = family,
@@ -619,7 +689,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
     }
 
     companion object {
-        const val CATALOG_SCHEMA_VERSION = 4
+        const val CATALOG_SCHEMA_VERSION = 5
         const val BASE_URL = "https://m-miclaro.claro.com.ar"
         const val HOME_URL = "$BASE_URL/home"
         const val PACKS_URL = "https://simple.claro.com.ar/inicio/?sessionOrigin=mimoPdc"
