@@ -323,6 +323,39 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             }
         }
 
+    suspend fun resolveChatUrl(billNumber: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject().apply {
+                put("s1_origin", "O.MICLAROWEB")
+                put("origen", "O.MICLAROWEB")
+            }.toString()
+
+            val req = newRequest(
+                "$BASE_URL/marco/back/producto/datosChat",
+                mapOf(
+                    "x-mimo-producto" to billNumber,
+                    "x-mimo-version" to "3.0.0"
+                )
+            )
+                .post(payload.toRequestBody("application/json".toMediaType()))
+                .header("Content-Type", "application/json")
+                .build()
+
+            client.newCall(req).execute().use { resp ->
+                if (resp.code == 401) throw SessionExpiredException()
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException("Error ${resp.code} al abrir el chat")
+                }
+                val chatData = JSONObject(body).optString("chatData")
+                if (chatData.isBlank()) {
+                    throw IllegalStateException("No se recibió chatData")
+                }
+                "https://functions.botmaker.com/rest/public_code_actions/claroarmasivo/ventana_nueva_v3?autosubmit=1&enc_data=$chatData"
+            }
+        }
+    }
+
     suspend fun resolveSsoUrl(billNumber: String, targetPath: String): String = withContext(Dispatchers.IO) {
         try {
             val encodedTarget = URLEncoder.encode(targetPath, "UTF-8")

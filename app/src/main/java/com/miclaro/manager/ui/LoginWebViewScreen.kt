@@ -105,6 +105,7 @@ fun LoginWebViewScreen(
                     Text(
                         when {
                             autoRelogin -> "Renovando sesión automáticamente..."
+                            initialUrl.contains("botmaker.com") -> "Atención al cliente Claro"
                             initialUrl.contains("simple.claro.com.ar") -> "Packs y Recargas Claro"
                             isQuickWebView -> "Mi Claro Web"
                             else -> "Iniciar sesión en Mi Claro"

@@ -199,6 +199,25 @@ class MainActivity : ComponentActivity() {
                         onBuyPacksClick = { line ->
                             packsTarget = line
                         },
+                        onOpenChatClick = { line ->
+                            scope.launch {
+                                val res = apiClient.resolveChatUrl(line.lineNumber)
+                                res.onSuccess { chatUrl ->
+                                    quickWebViewUrl = chatUrl
+                                    showQuickWebView = true
+                                }.onFailure { err ->
+                                    if (err is SessionExpiredException) {
+                                        needsRelogin = true
+                                    } else {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            err.message ?: "Error al abrir chat",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            }
+                        },
                         onOpenQuickWebView = {
                             quickWebViewUrl = ClaroApiClient.HOME_URL
                             showQuickWebView = true

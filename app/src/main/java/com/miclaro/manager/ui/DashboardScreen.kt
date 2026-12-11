@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.AddCard
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -144,6 +145,7 @@ fun DashboardScreen(
     onReloginClick: () -> Unit,
     onRechargeClick: (ClaroLine) -> Unit,
     onBuyPacksClick: (ClaroLine) -> Unit,
+    onOpenChatClick: (ClaroLine) -> Unit,
     onOpenQuickWebView: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -261,6 +263,7 @@ fun DashboardScreen(
                             onMoveDown = { onMoveLine(line.lineNumber, 1) },
                             onSetAlarm = { title, exp -> alarmTarget = title to exp },
                             onBuyPacks = { onBuyPacksClick(line) },
+                            onOpenChat = { onOpenChatClick(line) },
                             onRecharge = { onRechargeClick(line) }
                         )
                     }
@@ -597,6 +600,7 @@ private fun LineCard(
     onMoveDown: () -> Unit,
     onSetAlarm: (String, String) -> Unit,
     onBuyPacks: () -> Unit,
+    onOpenChat: () -> Unit,
     onRecharge: () -> Unit
 ) {
     val initial = line.alias.trim().firstOrNull()?.uppercase() ?: "L"
@@ -667,6 +671,14 @@ private fun LineCard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenChat, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Default.Chat,
+                            contentDescription = "Chat atención al cliente",
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     IconButton(onClick = onTogglePrimary, modifier = Modifier.size(32.dp)) {
                         Icon(
                             Icons.Default.PhoneAndroid,
