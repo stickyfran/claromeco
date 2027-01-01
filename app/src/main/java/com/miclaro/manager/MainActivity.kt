@@ -279,10 +279,22 @@ class MainActivity : ComponentActivity() {
                         var confirmPack by remember { mutableStateOf<com.miclaro.manager.data.AvailablePack?>(null) }
                         var isBuyingPack by remember { mutableStateOf(false) }
 
+                        LaunchedEffect(target.lineNumber) {
+                            if (publicCatalogSnapshot == null) {
+                                publicCatalogSnapshot = publicCatalogRepo.loadCatalog(forceRefresh = false)
+                            }
+                        }
+
                         PacksCatalogSheet(
                             line = target,
+                            scrapedPacks = publicCatalogSnapshot?.packs.orEmpty(),
                             isRefreshingCatalog = isRefreshing,
-                            onRefreshCatalog = { refreshLines(forceCatalog = true) },
+                            onRefreshCatalog = {
+                                refreshLines(forceCatalog = true)
+                                scope.launch {
+                                    publicCatalogSnapshot = publicCatalogRepo.loadCatalog(forceRefresh = true)
+                                }
+                            },
                             onOpenPublicCatalog = {
                                 packsTarget = null
                                 openPublicCatalog()

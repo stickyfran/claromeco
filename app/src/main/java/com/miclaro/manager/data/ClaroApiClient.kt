@@ -434,18 +434,21 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                     )
                     .build()
                 simpleClient.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val ssoHtml = resp.body?.string().orEmpty()
-                        if (ssoHtml.isNotBlank()) {
-                            val doc = Jsoup.parse(ssoHtml)
-                            ssoDoc = doc
-                            parseSimpleCatalogAttr(doc, catalogRules.gprsAttr, "INTERNET").forEach {
-                                mergePack(packMap, it)
-                            }
-                            parseSimpleCatalogAttr(doc, catalogRules.smsAttr, "SMS").forEach {
-                                mergePack(packMap, it)
-                            }
-                        }
+                    val ssoHtml = resp.body?.string().orEmpty()
+                    if (resp.isSuccessful && ssoHtml.isNotBlank()) {
+                        val doc = Jsoup.parse(ssoHtml)
+                        ssoDoc = doc
+                        val gprs = parseSimpleCatalogAttr(doc, catalogRules.gprsAttr, "INTERNET")
+                        val sms = parseSimpleCatalogAttr(doc, catalogRules.smsAttr, "SMS")
+                        gprs.forEach { mergePack(packMap, it) }
+                        sms.forEach { mergePack(packMap, it) }
+                        callLog.add(
+                            "SSO ${resp.code} (${ssoHtml.length}b) ${resp.request.url.encodedPath}: gprs=${gprs.size}, sms=${sms.size}"
+                        )
+                    } else {
+                        callLog.add(
+                            "SSO ${resp.code} (${ssoHtml.length}b) ${resp.request.url.encodedPath}"
+                        )
                     }
                 }
 
@@ -492,8 +495,11 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                         }
                     }
                 }
+            } else {
+                callLog.add("SSO missing/invalid redirect-url for $billNumber")
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            callLog.add("SSO ERR $billNumber: ${e.javaClass.simpleName}: ${e.message}")
         }
 
         // Also merge recommended packs from /portal-de-compras/back/producto/packs/recommended
@@ -502,9 +508,9 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             mapOf("x-mimo-producto-bn" to billNumber)
         )
         if (!recJson.isNullOrBlank()) {
-            parsePacksArrayJson(JSONObject(recJson).optJSONArray("packs")).forEach {
-                mergePack(packMap, it)
-            }
+            val recPacks = parsePacksArrayJson(JSONObject(recJson).optJSONArray("packs"))
+            recPacks.forEach { mergePack(packMap, it) }
+            callLog.add("REC packs=${recPacks.size} total=${packMap.size}")
         }
 
         // Enrich every pack from SSR HTML cards (ÉPICO!, Roaming incluido, alt="5GB exclusivos")

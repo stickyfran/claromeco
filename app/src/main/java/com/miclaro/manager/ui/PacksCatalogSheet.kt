@@ -48,6 +48,7 @@ private enum class PackDurationFilter(val label: String) {
 @Composable
 fun PacksCatalogSheet(
     line: ClaroLine,
+    scrapedPacks: List<com.miclaro.manager.data.PublicPlanItem> = emptyList(),
     isRefreshingCatalog: Boolean = false,
     onRefreshCatalog: () -> Unit = {},
     onOpenPublicCatalog: () -> Unit = {},
@@ -61,6 +62,19 @@ fun PacksCatalogSheet(
     var onlyEpic by remember { mutableStateOf(false) }
     var onlyRoaming by remember { mutableStateOf(false) }
     var onlyCashback by remember { mutableStateOf(false) }
+
+    val lineSegment = remember(line.planName) {
+        if (line.planName.contains("prepago", ignoreCase = true) || line.planName.equals("PP", ignoreCase = true)) {
+            "prepago"
+        } else {
+            "pospago"
+        }
+    }
+
+    val segmentScrapedPacks = remember(scrapedPacks, lineSegment) {
+        scrapedPacks.filter { it.segment.equals(lineSegment, ignoreCase = true) }
+            .ifEmpty { scrapedPacks }
+    }
 
     val countsByFilter = remember(line.availablePacks) {
         PackDurationFilter.entries.associateWith { filter ->
@@ -95,6 +109,34 @@ fun PacksCatalogSheet(
             .sortedBy { packRelevanceScore(it) }
     }
 
+    val filteredScrapedPacks = remember(
+        segmentScrapedPacks,
+        selectedFilter,
+        searchQuery,
+        onlyEpic,
+        onlyRoaming,
+        onlyCredit
+    ) {
+        if (onlyCredit) return@remember emptyList()
+        val q = searchQuery.trim().lowercase()
+        segmentScrapedPacks
+            .filter { pack ->
+                val text = "${pack.title} ${pack.duration.orEmpty()}".lowercase()
+                matchesDurationText(text, selectedFilter)
+            }
+            .filter { pack -> !onlyEpic || pack.isEpic }
+            .filter { pack -> !onlyRoaming || pack.hasRoaming }
+            .filter { pack ->
+                if (q.isEmpty()) true
+                else {
+                    pack.title.lowercase().contains(q) ||
+                        pack.apps.any { it.lowercase().contains(q) } ||
+                        pack.extraData.any { it.lowercase().contains(q) } ||
+                        pack.price.orEmpty().lowercase().contains(q)
+                }
+            }
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -113,7 +155,7 @@ fun PacksCatalogSheet(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Saldo: ${line.balance} • ${filteredAndSortedPacks.size}/${line.availablePacks.size} packs",
+                        text = "Saldo: ${line.balance} • ${filteredAndSortedPacks.size} directos • ${filteredScrapedPacks.size} del scrap",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -127,7 +169,7 @@ fun PacksCatalogSheet(
             }
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (line.availablePacks.isNotEmpty()) {
+            if (line.availablePacks.isNotEmpty() || segmentScrapedPacks.isNotEmpty()) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
@@ -182,13 +224,7 @@ fun PacksCatalogSheet(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            if (line.availablePacks.isEmpty()) {
-                Text(
-                    text = "No se pudo cargar el catálogo offline. Actualizá o abrí el catálogo web para ver todos los packs.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-            } else if (filteredAndSortedPacks.isEmpty()) {
+            if (filteredAndSortedPacks.isEmpty() && filteredScrapedPacks.isEmpty()) {
                 Text(
                     text = "No hay packs que coincidan con el filtro actual.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -200,56 +236,124 @@ fun PacksCatalogSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.height(360.dp)
                 ) {
-                    items(filteredAndSortedPacks, key = { it.packId }) { pack ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                    if (filteredAndSortedPacks.isNotEmpty()) {
+                        items(filteredAndSortedPacks, key = { "direct_${it.packId}" }) { pack ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                )
                             ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                    Text(
-                                        text = buildString {
-                                            if (pack.isEpic) append("ÉPICO • ")
-                                            append(pack.description)
-                                        },
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    val subTags = buildList {
-                                        if (pack.hasRoaming) add("Roaming incluido")
-                                        if (!pack.extraDetails.isNullOrBlank()) add(pack.extraDetails)
-                                    }.joinToString(" • ")
-                                    if (subTags.isNotBlank()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                         Text(
-                                            text = subTags,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color(0xFF0284C7),
-                                            fontWeight = FontWeight.Medium
+                                            text = buildString {
+                                                if (pack.isEpic) append("ÉPICO • ")
+                                                append(pack.description)
+                                            },
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        val subTags = buildList {
+                                            if (pack.hasRoaming) add("Roaming incluido")
+                                            if (!pack.extraDetails.isNullOrBlank()) add(pack.extraDetails)
+                                        }.joinToString(" • ")
+                                        if (subTags.isNotBlank()) {
+                                            Text(
+                                                text = subTags,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color(0xFF0284C7),
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                        Text(
+                                            text = buildString {
+                                                append(pack.priceText)
+                                                if (!pack.cashbackText.isNullOrBlank()) append(" • ${pack.cashbackText}")
+                                                append(if (pack.canBuyWithCredit) " • Con saldo" else " • Tarjeta / Claro Pay")
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Text(
-                                        text = buildString {
-                                            append(pack.priceText)
-                                            if (!pack.cashbackText.isNullOrBlank()) append(" • ${pack.cashbackText}")
-                                            append(if (pack.canBuyWithCredit) " • Con saldo" else " • Tarjeta / Claro Pay")
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Button(
+                                        onClick = { onBuyPack(pack) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+                                    ) {
+                                        Text("Comprar")
+                                    }
                                 }
-                                Button(
-                                    onClick = { onBuyPack(pack) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C))
+                            }
+                        }
+                    }
+
+                    if (filteredScrapedPacks.isNotEmpty()) {
+                        item(key = "header_scraped") {
+                            Text(
+                                text = "Packs ${lineSegment.uppercase()} según el scrap (${filteredScrapedPacks.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+                        items(filteredScrapedPacks) { sPack ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Comprar")
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text(
+                                            text = buildString {
+                                                if (sPack.isEpic) append("ÉPICO • ")
+                                                append(sPack.title)
+                                            },
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        val details = buildList {
+                                            if (sPack.apps.isNotEmpty()) add(sPack.apps.joinToString(", "))
+                                            addAll(sPack.extraData)
+                                        }.joinToString(" • ")
+                                        if (details.isNotBlank()) {
+                                            Text(
+                                                text = details,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color(0xFF0284C7),
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                        val priceMeta = listOfNotNull(
+                                            sPack.price,
+                                            sPack.discount,
+                                            sPack.priceWithoutTax?.let { "s/imp: $it" }
+                                        ).joinToString(" • ")
+                                        if (priceMeta.isNotBlank()) {
+                                            Text(
+                                                text = priceMeta,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    OutlinedButton(onClick = onOpenFullWebCatalog) {
+                                        Text("Ver")
+                                    }
                                 }
                             }
                         }
@@ -281,9 +385,11 @@ fun PacksCatalogSheet(
     }
 }
 
-private fun matchesDurationFilter(pack: AvailablePack, filter: PackDurationFilter): Boolean {
+private fun matchesDurationFilter(pack: AvailablePack, filter: PackDurationFilter): Boolean =
+    matchesDurationText(pack.description.lowercase(), filter)
+
+private fun matchesDurationText(d: String, filter: PackDurationFilter): Boolean {
     if (filter == PackDurationFilter.ALL) return true
-    val d = pack.description.lowercase()
     return when (filter) {
         PackDurationFilter.ONE_DAY ->
             d.contains("1 día") || d.contains("1 dia") || d.contains("1 noche") || d.contains("24 hs")
