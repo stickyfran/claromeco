@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2027-01-01T18:06:58Z",
+  "engine": "playwright-chromium",
+  "sources": {
+    "planes": "https://www.claro.com.ar/personas/planes-prepago-pospago",
+    "packs": "https://www.claro.com.ar/personas/packs-de-internet",
+    "prepago": "https://www.claro.com.ar/personas/elegi-prepago",
+    "terminos_prepago": "https://www.claro.com.ar/personas/planes-prepago-pospago/terminos-condiciones-prepago"
+  },
+  "counts": {
+    "planes": 0,
+    "packs": 0,
+    "prepagoPromos": 1,
+    "tariffs": 5
+  },
+  "planes": [],
+  "packs": [],
+  "prepagoPromos": [
+    {
+      "kind": "prepago_promo",
+      "title": "Todo gratis x 30 días con tu primera recarga desde $9000",
+      "data": null,
+      "duration": "x 30 días",
+      "price": "$9000",
+      "allPrices": [
+        "$9000"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": false,
+      "summary": "Todo gratis x 30 días con tu primera recarga desde $9000"
+    }
+  ],
+  "tariffs": [
+    {
+      "label": "Establecimiento de llamada",
+      "value": "$290,5"
+    },
+    {
+      "label": "Segundo local",
+      "value": "$9,683"
+    },
+    {
+      "label": "SMS nacional",
+      "value": "$154,8"
+    },
+    {
+      "label": "Internet por día",
+      "value": "50 MB a $621"
+    },
+    {
+      "label": "Pack Conectado",
+      "value": "$5,2"
+    }
+  ]
+}

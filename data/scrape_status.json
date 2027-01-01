@@ -1,0 +1,37 @@
+{
+  "updatedAt": "2027-01-01T18:06:58Z",
+  "engine": "playwright-chromium",
+  "rulesConfig": {
+    "valid": true,
+    "schemaVersion": 1,
+    "errors": []
+  },
+  "pages": {
+    "planes": {
+      "ok": true,
+      "url": "https://www.claro.com.ar/personas/planes-prepago-pospago",
+      "bytes": 1400511
+    },
+    "packs": {
+      "ok": true,
+      "url": "https://www.claro.com.ar/personas/packs-de-internet",
+      "bytes": 1464940
+    },
+    "prepago": {
+      "ok": true,
+      "url": "https://www.claro.com.ar/personas/elegi-prepago",
+      "bytes": 1285927
+    },
+    "terminos_prepago": {
+      "ok": true,
+      "url": "https://www.claro.com.ar/personas/planes-prepago-pospago/terminos-condiciones-prepago",
+      "bytes": 1299460
+    }
+  },
+  "counts": {
+    "planes": 0,
+    "packs": 0,
+    "prepagoPromos": 1,
+    "tariffs": 5
+  }
+}
