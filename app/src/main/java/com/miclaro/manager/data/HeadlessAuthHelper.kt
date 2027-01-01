@@ -49,6 +49,7 @@ object HeadlessAuthHelper {
             wv.settings.javaScriptEnabled = true
             wv.settings.domStorageEnabled = true
             wv.settings.databaseEnabled = true
+            wv.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
             var finished = false
             fun complete(success: Boolean) {

@@ -42,7 +42,10 @@ fun PublicCatalogSheet(
 ) {
     var selectedTab by remember { mutableStateOf(PublicCatalogTab.PLANES) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

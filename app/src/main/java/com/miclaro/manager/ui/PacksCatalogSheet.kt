@@ -307,7 +307,7 @@ private fun PackItemCard(
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            if (isTopPick || pack.isEpic || !pack.discountText.isNullOrBlank() || pack.isNightPack) {
+            if (isTopPick || pack.isEpic || !pack.discountText.isNullOrBlank() || pack.isNightPack || (canAfford && pack.canActivateDirectly)) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)

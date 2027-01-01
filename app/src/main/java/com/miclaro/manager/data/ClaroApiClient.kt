@@ -37,6 +37,20 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .followRedirects(true)
+            .followSslRedirects(true)
+            .addNetworkInterceptor { chain ->
+                val resp = chain.proceed(chain.request())
+                val loc = resp.header("Location")
+                if (resp.isRedirect && loc != null && loc.startsWith("http://", ignoreCase = true) &&
+                    loc.contains("claro.com.ar", ignoreCase = true)
+                ) {
+                    resp.newBuilder()
+                        .header("Location", upgradeClaroHttps(loc))
+                        .build()
+                } else {
+                    resp
+                }
+            }
             .cookieJar(object : CookieJar {
                 override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
                     val hostMap = jarMap.getOrPut(url.host) { java.util.concurrent.ConcurrentHashMap() }

@@ -744,7 +744,7 @@ private fun LineCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (line.availablePacks.isNotEmpty()) "Packs (${line.availablePacks.size})" else "Packs",
+                            text = "Packs",
                             color = palette.textPrimary,
                             fontWeight = FontWeight.Medium
                         )
