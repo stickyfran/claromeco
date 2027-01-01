@@ -31,33 +31,31 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         .followRedirects(false)
         .build()
 
-    private val simpleCookies = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.ConcurrentHashMap<String, Cookie>>()
-
-    private val simpleClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .cookieJar(object : CookieJar {
-            override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                val hostMap = simpleCookies.getOrPut(url.host) { java.util.concurrent.ConcurrentHashMap() }
-                val now = System.currentTimeMillis()
-                cookies.forEach { cookie ->
-                    if (cookie.expiresAt < now) {
-                        hostMap.remove(cookie.name)
-                    } else {
-                        hostMap[cookie.name] = cookie
+    private fun createSimpleClient(): OkHttpClient {
+        val jarMap = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.ConcurrentHashMap<String, Cookie>>()
+        return OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .cookieJar(object : CookieJar {
+                override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                    val hostMap = jarMap.getOrPut(url.host) { java.util.concurrent.ConcurrentHashMap() }
+                    val now = System.currentTimeMillis()
+                    cookies.forEach { cookie ->
+                        if (cookie.expiresAt < now) hostMap.remove(cookie.name)
+                        else hostMap[cookie.name] = cookie
                     }
                 }
-            }
 
-            override fun loadForRequest(url: HttpUrl): List<Cookie> {
-                val now = System.currentTimeMillis()
-                return simpleCookies[url.host]?.values
-                    ?.filter { it.expiresAt >= now }
-                    .orEmpty()
-            }
-        })
-        .build()
+                override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                    val now = System.currentTimeMillis()
+                    return jarMap[url.host]?.values
+                        ?.filter { it.expiresAt >= now }
+                        .orEmpty()
+                }
+            })
+            .build()
+    }
 
     private val callLog: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
     private val mimoSessionId = java.util.UUID.randomUUID().toString()
@@ -127,7 +125,8 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         val cachedByLine = sessionManager.getCachedLines().associateBy { it.lineNumber }
         val catalogExpired = (System.currentTimeMillis() - sessionManager.getLastCatalogSyncMs()) > 6 * 60 * 60 * 1000L
         val schemaOutdated = sessionManager.getCatalogVersion() < CATALOG_SCHEMA_VERSION
-        val shouldFetchCatalog = forceCatalog || catalogExpired || schemaOutdated || cachedByLine.values.all { it.availablePacks.isEmpty() }
+        val catalogIncomplete = cachedByLine.isEmpty() || cachedByLine.values.any { it.availablePacks.size <= 2 }
+        val shouldFetchCatalog = forceCatalog || catalogExpired || schemaOutdated || catalogIncomplete
 
         // 1. Validate session against /marco/back/usuario/detalle
         val detalleJson = getJson(
@@ -288,9 +287,10 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
     suspend fun buyPackWithBalance(billNumber: String, pack: AvailablePack): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
-                // 1. Authenticate simpleClient for this exact line via SSO handoff
+                val lineSimpleClient = createSimpleClient()
+                // 1. Authenticate isolated client for this exact line via SSO handoff
                 val ssoUrl = resolveSsoUrl(billNumber, "/inicio/?sessionOrigin=mimoPdc")
-                simpleClient.newCall(
+                lineSimpleClient.newCall(
                     Request.Builder()
                         .url(ssoUrl)
                         .header(
@@ -330,7 +330,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                     )
                     .build()
 
-                simpleClient.newCall(postReq).execute().use { resp ->
+                lineSimpleClient.newCall(postReq).execute().use { resp ->
                     val body = resp.body?.string().orEmpty()
                     if (!resp.isSuccessful) {
                         throw IllegalStateException("Error HTTP ${resp.code} al comprar pack")
@@ -339,7 +339,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                     if (!ok) {
                         throw IllegalStateException("Claro rechazó la compra: ${body.take(150)}")
                     }
-                    "¡Pack '${pack.description}' comprado con saldo para $billNumber!"
+                    "¡Pack '${pack.description}' activado con saldo para $billNumber!"
                 }
             }
         }
@@ -407,8 +407,9 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         val rechargeOffers = mutableListOf<RechargeOffer>()
         var ssoDoc: Document? = null
         val catalogRules = rules.catalog
+        val lineSimpleClient = createSimpleClient()
 
-        // Try SSO handoff to simple.claro.com.ar to get full SSR catalog (data-gprs-packs / data-sms-packs)
+        // Try SSO handoff to simple.claro.com.ar to get full SSR catalog (all data-*-packs attrs)
         try {
             val encodedTarget = URLEncoder.encode("/inicio/?sessionOrigin=mimoPdc", "UTF-8")
             val redirectResp = getJson(
@@ -433,17 +434,37 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                         "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
                     )
                     .build()
-                simpleClient.newCall(req).execute().use { resp ->
+                lineSimpleClient.newCall(req).execute().use { resp ->
                     val ssoHtml = resp.body?.string().orEmpty()
                     if (resp.isSuccessful && ssoHtml.isNotBlank()) {
                         val doc = Jsoup.parse(ssoHtml)
                         ssoDoc = doc
-                        val gprs = parseSimpleCatalogAttr(doc, catalogRules.gprsAttr, "INTERNET")
-                        val sms = parseSimpleCatalogAttr(doc, catalogRules.smsAttr, "SMS")
-                        gprs.forEach { mergePack(packMap, it) }
-                        sms.forEach { mergePack(packMap, it) }
+                        val parsedCounts = mutableListOf<String>()
+                        val homeLinks = doc.selectFirst(catalogRules.homeLinksSelector)
+                        val attrsToScan = buildSet {
+                            add(catalogRules.gprsAttr)
+                            add(catalogRules.smsAttr)
+                            homeLinks?.attributes()?.forEach { attr ->
+                                if (attr.key.startsWith("data-") && attr.key.contains("pack", ignoreCase = true)) {
+                                    add(attr.key)
+                                }
+                            }
+                        }
+                        attrsToScan.forEach { attr ->
+                            val family = when {
+                                attr.contains("sms", true) -> "SMS"
+                                attr.contains("voice", true) || attr.contains("voz", true) -> "VOICE"
+                                attr.contains("combo", true) -> "COMBO"
+                                else -> "INTERNET"
+                            }
+                            val parsed = parseSimpleCatalogAttr(doc, attr, family)
+                            if (parsed.isNotEmpty()) {
+                                parsed.forEach { mergePack(packMap, it) }
+                                parsedCounts.add("$attr=${parsed.size}")
+                            }
+                        }
                         callLog.add(
-                            "SSO ${resp.code} (${ssoHtml.length}b) ${resp.request.url.encodedPath}: gprs=${gprs.size}, sms=${sms.size}"
+                            "SSO ${resp.code} (${ssoHtml.length}b) ${resp.request.url.encodedPath}: ${parsedCounts.joinToString(",").ifEmpty { "0 packs" }}"
                         )
                     } else {
                         callLog.add(
@@ -460,7 +481,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                         "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
                     )
                     .build()
-                simpleClient.newCall(amountsReq).execute().use { resp ->
+                lineSimpleClient.newCall(amountsReq).execute().use { resp ->
                     if (resp.isSuccessful) {
                         val raw = resp.body?.string().orEmpty()
                         if (raw.trimStart().startsWith("{")) {

@@ -36,6 +36,7 @@ PUBLIC_URLS = {
     "packs": "https://www.claro.com.ar/personas/packs-de-internet",
     "prepago": "https://www.claro.com.ar/personas/elegi-prepago",
     "terminos_prepago": "https://www.claro.com.ar/personas/planes-prepago-pospago/terminos-condiciones-prepago",
+    "promos_recarga": "https://www.claro.com.ar/asistencia/servicios-en-tu-celu/packs-y-recargas/que-promociones-tengo-cuando-recargo",
 }
 
 USER_AGENT = (
@@ -386,6 +387,68 @@ def extract_prepago_tariffs(html: str) -> list[dict[str, str]]:
     return tariffs
 
 
+def _parse_ars_amount(raw: str) -> int | None:
+    digits = re.sub(r"[^\d]", "", raw)
+    return int(digits) if digits else None
+
+
+def extract_recharge_promos(html: str) -> list[dict[str, Any]]:
+    """Extract official prepago recharge promo tiers from asistencia.claro.com.ar."""
+    soup = BeautifulSoup(html, "html.parser")
+    text = clean_text(soup.get_text(" ", strip=True))
+    tiers: list[dict[str, Any]] = []
+
+    # Match ranged tiers: "$2.000 a $2.500: ..."
+    range_re = re.compile(
+        r"\$\s*([\d\.]+)\s*a\s*\$\s*([\d\.]+)\s*:\s*([^$]+?)(?=\s*(?:\$\s*[\d\.]+|Desde\s+\$|Conoc[eé]\s+m[aá]s|Recarg[aá]\s+ahora|\¿Te\s+result))",
+        re.IGNORECASE,
+    )
+    for m in range_re.finditer(text):
+        min_amt = _parse_ars_amount(m.group(1))
+        max_amt = _parse_ars_amount(m.group(2))
+        desc = clean_text(m.group(3)).rstrip(".")
+        if min_amt is None or not desc:
+            continue
+        has_data = bool(re.search(r"\b\d+\s*(?:GB|MB|gigas?|megas?)\b", desc, re.IGNORECASE))
+        tiers.append(
+            {
+                "minAmount": min_amt,
+                "maxAmount": max_amt,
+                "label": f"${m.group(1)} a ${m.group(2)}",
+                "benefits": desc,
+                "hasBonusData": has_data,
+                "badge": "GIGAS DE REGALO" if has_data else "PROMO",
+            }
+        )
+
+    # Match open-ended top tier: "Desde $9.000 x 30 días: ..."
+    desde_re = re.compile(
+        r"Desde\s+\$\s*([\d\.]+)(?:\s+x\s+(\d+\s*d[ií]as?))?\s*:\s*(.+?)(?=\s*(?:Conoc[eé]\s+m[aá]s|Recarg[aá]\s+ahora|\¿Te\s+result))",
+        re.IGNORECASE,
+    )
+    for m in desde_re.finditer(text):
+        min_amt = _parse_ars_amount(m.group(1))
+        duration = clean_text(m.group(2)) if m.group(2) else None
+        desc = clean_text(m.group(3)).rstrip(".")
+        if min_amt is None or not desc:
+            continue
+        has_data = bool(re.search(r"\b\d+\s*(?:GB|MB|gigas?|megas?)\b", desc, re.IGNORECASE))
+        tiers.append(
+            {
+                "minAmount": min_amt,
+                "maxAmount": None,
+                "duration": f"x {duration}" if duration else None,
+                "label": f"Desde ${m.group(1)}",
+                "benefits": desc,
+                "hasBonusData": has_data,
+                "badge": "GIGAS DE REGALO" if has_data else "PROMO",
+            }
+        )
+
+    tiers.sort(key=lambda t: t["minAmount"])
+    return tiers
+
+
 def merge_unique(target: list[dict[str, Any]], incoming: list[dict[str, Any]], seen: set[str]) -> int:
     added = 0
     for item in incoming:
@@ -533,6 +596,28 @@ def scrape_with_playwright() -> dict[str, Any]:
                 "error": str(exc),
             }
 
+        # 5. Promociones oficiales de recarga Prepago
+        try:
+            page.goto(PUBLIC_URLS["promos_recarga"], wait_until="domcontentloaded", timeout=35_000)
+            try:
+                page.wait_for_load_state("networkidle", timeout=8_000)
+            except Exception:
+                pass
+            html_promos = page.content()
+            recharge_promos = extract_recharge_promos(html_promos)
+            page_status["promos_recarga"] = {
+                "ok": True,
+                "url": PUBLIC_URLS["promos_recarga"],
+                "bytes": len(html_promos),
+            }
+        except Exception as exc:
+            recharge_promos = []
+            page_status["promos_recarga"] = {
+                "ok": False,
+                "url": PUBLIC_URLS["promos_recarga"],
+                "error": str(exc),
+            }
+
         browser.close()
 
     return {
@@ -542,6 +627,7 @@ def scrape_with_playwright() -> dict[str, Any]:
         "packs": packs,
         "prepagoPromos": prepago_promos,
         "tariffs": tariffs,
+        "rechargePromos": recharge_promos,
     }
 
 
@@ -565,6 +651,7 @@ def scrape_without_browser() -> dict[str, Any]:
     packs: list[dict[str, Any]] = []
     prepago_promos: list[dict[str, Any]] = []
     tariffs: list[dict[str, str]] = []
+    recharge_promos: list[dict[str, Any]] = []
 
     for name, url in PUBLIC_URLS.items():
         try:
@@ -578,6 +665,8 @@ def scrape_without_browser() -> dict[str, Any]:
                 prepago_promos = extract_cards_from_html(html, "prepago_promo", "prepago")
             elif name == "terminos_prepago":
                 tariffs = extract_prepago_tariffs(html)
+            elif name == "promos_recarga":
+                recharge_promos = extract_recharge_promos(html)
         except Exception as exc:
             page_status[name] = {"ok": False, "url": url, "error": str(exc)}
 
@@ -588,6 +677,7 @@ def scrape_without_browser() -> dict[str, Any]:
         "packs": packs,
         "prepagoPromos": prepago_promos,
         "tariffs": tariffs,
+        "rechargePromos": recharge_promos,
     }
 
 
@@ -610,7 +700,7 @@ def main() -> int:
             scraped = scrape_without_browser()
 
     catalog = {
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "updatedAt": now_iso,
         "engine": scraped["engine"],
         "sources": PUBLIC_URLS,
@@ -619,11 +709,13 @@ def main() -> int:
             "packs": len(scraped["packs"]),
             "prepagoPromos": len(scraped["prepagoPromos"]),
             "tariffs": len(scraped["tariffs"]),
+            "rechargePromos": len(scraped["rechargePromos"]),
         },
         "planes": scraped["planes"],
         "packs": scraped["packs"],
         "prepagoPromos": scraped["prepagoPromos"],
         "tariffs": scraped["tariffs"],
+        "rechargePromos": scraped["rechargePromos"],
     }
 
     status = {

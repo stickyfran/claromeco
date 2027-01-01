@@ -7,7 +7,7 @@ on:
       - 'data/**'
       - 'scripts/**'
       - 'config/**'
-      - 'MI_CLARO_API_DOCS.md'
+      - '*.md'
   workflow_dispatch:
 
 permissions:

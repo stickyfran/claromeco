@@ -33,6 +33,7 @@ import com.miclaro.manager.ui.LoginWebViewScreen
 import com.miclaro.manager.ui.PacksCatalogSheet
 import com.miclaro.manager.ui.PublicCatalogSheet
 import com.miclaro.manager.ui.RechargeCatalogSheet
+import com.miclaro.manager.ui.theme.ClaroTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -55,12 +56,12 @@ class MainActivity : ComponentActivity() {
         ClaroSyncWorker.schedule(applicationContext)
 
         setContent {
-            MaterialTheme {
+            var isDarkMode by remember { mutableStateOf(sessionManager.isDarkMode()) }
+            ClaroTheme(darkTheme = isDarkMode) {
                 val scope = rememberCoroutineScope()
                 var isLoggedIn by remember { mutableStateOf(sessionManager.hasSession()) }
                 var needsRelogin by remember { mutableStateOf(false) }
                 var autoReloginAttempt by remember { mutableStateOf(0) }
-                var isDarkMode by remember { mutableStateOf(sessionManager.isDarkMode()) }
                 val view = LocalView.current
                 SideEffect {
                     val controller = WindowCompat.getInsetsController(window, view)
@@ -74,6 +75,7 @@ class MainActivity : ComponentActivity() {
                 var errorMessage by remember { mutableStateOf<String?>(null) }
                 var packsTarget by remember { mutableStateOf<ClaroLine?>(null) }
                 var rechargeTarget by remember { mutableStateOf<ClaroLine?>(null) }
+                var rechargeTargetMinAmount by remember { mutableStateOf<Double?>(null) }
                 var showPublicCatalog by remember { mutableStateOf(false) }
                 var publicCatalogSnapshot by remember { mutableStateOf<PublicCatalogSnapshot?>(null) }
                 var isLoadingPublicCatalog by remember { mutableStateOf(false) }
@@ -283,33 +285,41 @@ class MainActivity : ComponentActivity() {
                             if (publicCatalogSnapshot == null) {
                                 publicCatalogSnapshot = publicCatalogRepo.loadCatalog(forceRefresh = false)
                             }
+                            if (target.availablePacks.size <= 2 && !isRefreshing) {
+                                refreshLines(forceCatalog = true)
+                            }
                         }
 
                         PacksCatalogSheet(
                             line = target,
-                            scrapedPacks = publicCatalogSnapshot?.packs.orEmpty(),
-                            isRefreshingCatalog = isRefreshing,
-                            onRefreshCatalog = {
-                                refreshLines(forceCatalog = true)
-                                scope.launch {
-                                    publicCatalogSnapshot = publicCatalogRepo.loadCatalog(forceRefresh = true)
-                                }
-                            },
+                            publicPacks = publicCatalogSnapshot?.packs.orEmpty(),
+                            isSyncing = isRefreshing,
                             onOpenPublicCatalog = {
                                 packsTarget = null
                                 openPublicCatalog()
                             },
                             onDismiss = { packsTarget = null },
-                            onBuyPack = { pack ->
-                                if (pack.canBuyWithCredit) {
-                                    confirmPack = pack
+                            onSelectPack = { displayPack ->
+                                val direct = displayPack.directPack
+                                if (direct != null && direct.canBuyWithCredit) {
+                                    confirmPack = direct
+                                } else if (direct != null) {
+                                    val lineNum = target.lineNumber
+                                    packsTarget = null
+                                    scope.launch {
+                                        quickWebViewUrl = apiClient.resolveSsoUrl(
+                                            lineNum,
+                                            "/inicio/compra-pack?packId=${direct.packId}&sessionOrigin=mimoPdc"
+                                        )
+                                        showQuickWebView = true
+                                    }
                                 } else {
                                     val lineNum = target.lineNumber
                                     packsTarget = null
                                     scope.launch {
                                         quickWebViewUrl = apiClient.resolveSsoUrl(
                                             lineNum,
-                                            "/inicio/compra-pack?packId=${pack.packId}&sessionOrigin=mimoPdc"
+                                            "/inicio/?sessionOrigin=mimoPdc"
                                         )
                                         showQuickWebView = true
                                     }
@@ -336,65 +346,100 @@ class MainActivity : ComponentActivity() {
                                 ClaroApiClient.parseCurrencyAmount(pack.priceText) ?: 0.0
                             }
                             val hasEnoughBalance = currentBalanceVal == null || packPriceVal <= 0.0 || currentBalanceVal >= packPriceVal
+                            val missingAmount = if (currentBalanceVal != null && packPriceVal > currentBalanceVal) {
+                                packPriceVal - currentBalanceVal
+                            } else null
                             val estimatedRemaining = if (currentBalanceVal != null && packPriceVal > 0.0) {
                                 currentBalanceVal - packPriceVal
                             } else null
 
                             androidx.compose.material3.AlertDialog(
                                 onDismissRequest = { if (!isBuyingPack) confirmPack = null },
-                                title = { androidx.compose.material3.Text("Confirmar compra con saldo") },
+                                title = {
+                                    androidx.compose.material3.Text(
+                                        if (hasEnoughBalance) "Activar pack con saldo" else "Saldo insuficiente"
+                                    )
+                                },
                                 text = {
                                     androidx.compose.material3.Text(
                                         buildString {
-                                            append("¿Confirmás comprar '${pack.description}' por ${pack.priceText} usando el saldo de ${target.alias} (${target.lineNumber})?")
-                                            if (estimatedRemaining != null) {
+                                            append("'${pack.description}' (${pack.priceText}) para ${target.alias} (${target.lineNumber}).")
+                                            if (hasEnoughBalance && estimatedRemaining != null) {
                                                 append("\n\nSaldo actual: ${target.balance}")
                                                 append("\nSaldo estimado luego: $${String.format(java.util.Locale.getDefault(), "%.2f", estimatedRemaining)}")
-                                            }
-                                            if (!hasEnoughBalance) {
-                                                append("\n\n⚠️ El saldo actual no alcanza para este pack.")
+                                                append("\n\nEl pack se acredita y activa al instante.")
+                                            } else if (missingAmount != null) {
+                                                append("\n\nSaldo actual: ${target.balance}")
+                                                append("\nTe faltan $${String.format(java.util.Locale.getDefault(), "%.0f", missingAmount)} para activarlo con saldo.")
                                             }
                                         }
                                     )
                                 },
                                 dismissButton = {
-                                    androidx.compose.material3.TextButton(
-                                        enabled = !isBuyingPack,
-                                        onClick = { confirmPack = null }
-                                    ) {
-                                        androidx.compose.material3.Text("Cancelar")
+                                    if (!hasEnoughBalance) {
+                                        androidx.compose.material3.TextButton(
+                                            onClick = {
+                                                val lineNum = target.lineNumber
+                                                confirmPack = null
+                                                packsTarget = null
+                                                scope.launch {
+                                                    quickWebViewUrl = apiClient.resolveSsoUrl(
+                                                        lineNum,
+                                                        "/inicio/compra-pack?packId=${pack.packId}&sessionOrigin=mimoPdc"
+                                                    )
+                                                    showQuickWebView = true
+                                                }
+                                            }
+                                        ) {
+                                            androidx.compose.material3.Text("Tarjeta / Préstamo")
+                                        }
+                                    } else {
+                                        androidx.compose.material3.TextButton(
+                                            enabled = !isBuyingPack,
+                                            onClick = { confirmPack = null }
+                                        ) {
+                                            androidx.compose.material3.Text("Cancelar")
+                                        }
                                     }
                                 },
                                 confirmButton = {
-                                    androidx.compose.material3.Button(
-                                        enabled = !isBuyingPack && hasEnoughBalance,
-                                        onClick = {
-                                            scope.launch {
-                                                isBuyingPack = true
-                                                val res = apiClient.buyPackWithBalance(target.lineNumber, pack)
-                                                isBuyingPack = false
-                                                res.onSuccess { msg ->
-                                                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
-                                                    confirmPack = null
-                                                    packsTarget = null
-                                                    refreshLines()
-                                                }.onFailure { err ->
-                                                    Toast.makeText(
-                                                        this@MainActivity,
-                                                        err.message ?: "Error al comprar pack",
-                                                        Toast.LENGTH_LONG
-                                                    ).show()
+                                    if (!hasEnoughBalance) {
+                                        androidx.compose.material3.Button(
+                                            onClick = {
+                                                val line = target
+                                                confirmPack = null
+                                                packsTarget = null
+                                                rechargeTargetMinAmount = missingAmount
+                                                rechargeTarget = line
+                                            }
+                                        ) {
+                                            androidx.compose.material3.Text("Recargar saldo")
+                                        }
+                                    } else {
+                                        androidx.compose.material3.Button(
+                                            enabled = !isBuyingPack,
+                                            onClick = {
+                                                scope.launch {
+                                                    isBuyingPack = true
+                                                    val res = apiClient.buyPackWithBalance(target.lineNumber, pack)
+                                                    isBuyingPack = false
+                                                    res.onSuccess { msg ->
+                                                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                                                        confirmPack = null
+                                                        packsTarget = null
+                                                        refreshLines(forceCatalog = false)
+                                                    }.onFailure { err ->
+                                                        Toast.makeText(
+                                                            this@MainActivity,
+                                                            err.message ?: "Error al activar pack",
+                                                            Toast.LENGTH_LONG
+                                                        ).show()
+                                                    }
                                                 }
                                             }
+                                        ) {
+                                            androidx.compose.material3.Text(if (isBuyingPack) "Activando..." else "Activar ahora")
                                         }
-                                    ) {
-                                        androidx.compose.material3.Text(
-                                            when {
-                                                isBuyingPack -> "Comprando..."
-                                                !hasEnoughBalance -> "Saldo insuficiente"
-                                                else -> "Confirmar"
-                                            }
-                                        )
                                     }
                                 }
                             )
@@ -410,12 +455,25 @@ class MainActivity : ComponentActivity() {
                     }
 
                     rechargeTarget?.let { target ->
+                        LaunchedEffect(target.lineNumber) {
+                            if (publicCatalogSnapshot == null) {
+                                publicCatalogSnapshot = publicCatalogRepo.loadCatalog(forceRefresh = false)
+                            }
+                        }
+
                         RechargeCatalogSheet(
                             line = target,
-                            onDismiss = { rechargeTarget = null },
+                            promoTiers = publicCatalogSnapshot?.rechargePromos
+                                ?: com.miclaro.manager.data.PublicCatalogSnapshot.DEFAULT_RECHARGE_PROMOS,
+                            targetMinAmount = rechargeTargetMinAmount,
+                            onDismiss = {
+                                rechargeTarget = null
+                                rechargeTargetMinAmount = null
+                            },
                             onSelectRecharge = { _ ->
                                 val lineNum = target.lineNumber
                                 rechargeTarget = null
+                                rechargeTargetMinAmount = null
                                 val claroPayIntent = packageManager.getLaunchIntentForPackage("com.ar.claropay.app")
                                 if (claroPayIntent != null) {
                                     startActivity(claroPayIntent)
@@ -432,6 +490,7 @@ class MainActivity : ComponentActivity() {
                             onOpenFullRechargeWeb = {
                                 val lineNum = target.lineNumber
                                 rechargeTarget = null
+                                rechargeTargetMinAmount = null
                                 scope.launch {
                                     quickWebViewUrl = apiClient.resolveSsoUrl(
                                         lineNum,

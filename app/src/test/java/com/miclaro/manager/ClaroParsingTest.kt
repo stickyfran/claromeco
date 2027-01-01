@@ -94,5 +94,68 @@ class ClaroParsingTest {
         assertTrue(snap.planes[0].isEpic)
         assertNotNull(snap.tariffs.firstOrNull())
         assertEquals("$154,8", snap.tariffs[0].value)
+        assertTrue(snap.rechargePromos.any { it.hasBonusData && it.minAmount == 9000 })
+    }
+
+    @Test
+    fun packValueRanker_placesEpicFirstAndEnrichesSilently() {
+        val direct = listOf(
+            com.miclaro.manager.data.AvailablePack(
+                packId = "P1",
+                description = "1 Giga x 3 días",
+                priceText = "$2.490",
+                priceAmount = 2490.0,
+                canBuyWithCredit = true
+            ),
+            com.miclaro.manager.data.AvailablePack(
+                packId = "EPIC10",
+                description = "10 Gigas x 30 días",
+                priceText = "$12.000",
+                priceAmount = 12000.0,
+                canBuyWithCredit = true,
+                isEpic = true
+            )
+        )
+        val publicPacks = listOf(
+            com.miclaro.manager.data.PublicPlanItem(
+                segment = "prepago",
+                title = "10 Gigas • x 30 días",
+                data = "10 Gigas",
+                duration = "x 30 días",
+                price = "$ 12.000",
+                priceWithoutTax = "$ 9.918",
+                discount = null,
+                benefits = listOf("Spotify"),
+                apps = listOf("WhatsApp", "Spotify", "Roaming"),
+                extraData = listOf("5 GB exclusivos"),
+                isEpic = true,
+                hasRoaming = true
+            ),
+            com.miclaro.manager.data.PublicPlanItem(
+                segment = "prepago",
+                title = "10 Gigas • x 1 noche",
+                data = "10 Gigas",
+                duration = "x 1 noche",
+                price = "$ 1.060",
+                priceWithoutTax = null,
+                discount = null,
+                benefits = emptyList(),
+                apps = listOf("WhatsApp"),
+                extraData = emptyList(),
+                isEpic = false,
+                hasRoaming = false
+            )
+        )
+
+        val ranked = com.miclaro.manager.data.PackValueRanker.mergeAndRank(
+            directPacks = direct,
+            publicPacks = publicPacks,
+            linePlanName = "Prepago"
+        )
+        assertEquals(3, ranked.size)
+        assertEquals("EPIC10", ranked[0].directPack?.packId)
+        assertTrue(ranked[0].hasRoaming)
+        assertTrue(ranked[0].apps.contains("Spotify"))
+        assertEquals(1200.0, ranked[0].pricePerGb!!, 0.01)
     }
 }
