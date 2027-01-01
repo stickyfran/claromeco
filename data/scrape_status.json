@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T18:32:47Z",
+  "updatedAt": "2027-01-01T18:57:51Z",
   "engine": "playwright-chromium",
   "rulesConfig": {
     "valid": true,
@@ -10,7 +10,7 @@
     "planes": {
       "ok": true,
       "url": "https://www.claro.com.ar/personas/planes-prepago-pospago",
-      "bytes": 1400586,
+      "bytes": 1400495,
       "added": {
         "default": 3,
         "pospago": 5,
@@ -20,7 +20,7 @@
     "packs": {
       "ok": true,
       "url": "https://www.claro.com.ar/personas/packs-de-internet",
-      "bytes": 1464893,
+      "bytes": 1464813,
       "added": {
         "pospago": 15,
         "prepago": 18
@@ -29,19 +29,25 @@
     "prepago": {
       "ok": true,
       "url": "https://www.claro.com.ar/personas/elegi-prepago",
-      "bytes": 1285979
+      "bytes": 1285928
     },
     "terminos_prepago": {
       "ok": true,
       "url": "https://www.claro.com.ar/personas/planes-prepago-pospago/terminos-condiciones-prepago",
-      "bytes": 1299526
+      "bytes": 1299409
+    },
+    "promos_recarga": {
+      "ok": true,
+      "url": "https://www.claro.com.ar/asistencia/servicios-en-tu-celu/packs-y-recargas/que-promociones-tengo-cuando-recargo",
+      "bytes": 1244100
     }
   },
   "counts": {
     "planes": 8,
     "packs": 33,
     "prepagoPromos": 1,
-    "tariffs": 5
+    "tariffs": 5,
+    "rechargePromos": 4
   },
   "alert": false
 }

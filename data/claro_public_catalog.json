@@ -1,18 +1,20 @@
 {
-  "schemaVersion": 2,
-  "updatedAt": "2027-01-01T18:32:47Z",
+  "schemaVersion": 3,
+  "updatedAt": "2027-01-01T18:57:51Z",
   "engine": "playwright-chromium",
   "sources": {
     "planes": "https://www.claro.com.ar/personas/planes-prepago-pospago",
     "packs": "https://www.claro.com.ar/personas/packs-de-internet",
     "prepago": "https://www.claro.com.ar/personas/elegi-prepago",
-    "terminos_prepago": "https://www.claro.com.ar/personas/planes-prepago-pospago/terminos-condiciones-prepago"
+    "terminos_prepago": "https://www.claro.com.ar/personas/planes-prepago-pospago/terminos-condiciones-prepago",
+    "promos_recarga": "https://www.claro.com.ar/asistencia/servicios-en-tu-celu/packs-y-recargas/que-promociones-tengo-cuando-recargo"
   },
   "counts": {
     "planes": 8,
     "packs": 33,
     "prepagoPromos": 1,
-    "tariffs": 5
+    "tariffs": 5,
+    "rechargePromos": 4
   },
   "planes": [
     {
@@ -1269,6 +1271,41 @@
     {
       "label": "Pack Conectado",
       "value": "$5,2"
+    }
+  ],
+  "rechargePromos": [
+    {
+      "minAmount": 2000,
+      "maxAmount": 2500,
+      "label": "$2.000 a $2.500",
+      "benefits": "WhatsApp gratis por 5 días",
+      "hasBonusData": false,
+      "badge": "PROMO"
+    },
+    {
+      "minAmount": 3000,
+      "maxAmount": 4000,
+      "label": "$3.000 a $4.000",
+      "benefits": "WhatsApp gratis por 7 días + Llamadas ilimitadas a todas las líneas móviles Claro x 7 días",
+      "hasBonusData": false,
+      "badge": "PROMO"
+    },
+    {
+      "minAmount": 5000,
+      "maxAmount": 8000,
+      "label": "$5.000 a $8.000",
+      "benefits": "WhatsApp gratis por 30 días + Llamadas ilimitadas a todas las líneas móviles Claro x 30 días",
+      "hasBonusData": false,
+      "badge": "PROMO"
+    },
+    {
+      "minAmount": 9000,
+      "maxAmount": null,
+      "duration": "x 30 días",
+      "label": "Desde $9.000",
+      "benefits": "WhatsApp gratis + un Pack de 2GB + 500MB para usar en YouTube, Facebook, Instagram, X y TikTok + Noches Libres (500MB por noche para usar de 22 a 06hs) + Llamadas ilimitadas a todas las compañías",
+      "hasBonusData": true,
+      "badge": "GIGAS DE REGALO"
     }
   ]
 }
