@@ -37,23 +37,19 @@ object AppUpdater {
         onStatus: (String) -> Unit
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         onStatus("Consultando último release...")
-        val req = Request.Builder()
-            .url("https://api.github.com/repos/stickyfran/claromeco/releases/latest")
-            .header("Accept", "application/vnd.github+json")
-            .build()
-
-        val releaseJson = client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) {
-                return@withContext UpdateCheckResult(false, "", "Error ${resp.code} al consultar GitHub")
-            }
-            resp.body?.string().orEmpty()
-        }
-
-        val root = JSONObject(releaseJson)
-        val tagName = root.optString("tag_name").trim()
-        val latestVer = tagName.removePrefix("v")
         val currentVer = getCurrentVersionName(context).removePrefix("v")
+        val userAgent = "MiClaroManager/$currentVer (Android)"
 
+        // Primary: GitHub REST API (with required User-Agent). Fallback: releases/latest 302 redirect (no API rate limit).
+        val (tagName, apkUrl) = resolveLatestFromApi(userAgent)
+            ?: resolveLatestFromRedirect(userAgent)
+            ?: return@withContext UpdateCheckResult(
+                false,
+                "",
+                "No se pudo consultar el último release en GitHub"
+            )
+
+        val latestVer = tagName.removePrefix("v")
         if (compareVersions(latestVer, currentVer) <= 0) {
             return@withContext UpdateCheckResult(
                 hasUpdate = false,
@@ -62,28 +58,14 @@ object AppUpdater {
             )
         }
 
-        val assets = root.optJSONArray("assets")
-        var apkUrl: String? = null
-        if (assets != null) {
-            for (i in 0 until assets.length()) {
-                val a = assets.optJSONObject(i) ?: continue
-                val name = a.optString("name")
-                if (name.endsWith(".apk")) {
-                    apkUrl = a.optString("browser_download_url")
-                    break
-                }
-            }
-        }
-
-        if (apkUrl.isNullOrBlank()) {
-            return@withContext UpdateCheckResult(false, tagName, "No se encontró el APK en $tagName")
-        }
-
         onStatus("Descargando $tagName...")
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
         val apkFile = File(updatesDir, "app-release.apk")
 
-        val dlReq = Request.Builder().url(apkUrl).build()
+        val dlReq = Request.Builder()
+            .url(apkUrl)
+            .header("User-Agent", userAgent)
+            .build()
         client.newCall(dlReq).execute().use { resp ->
             if (!resp.isSuccessful) {
                 return@withContext UpdateCheckResult(false, tagName, "Error ${resp.code} al descargar APK")
@@ -110,6 +92,53 @@ object AppUpdater {
 
         UpdateCheckResult(true, tagName, "Instalando $tagName...")
     }
+
+    private fun resolveLatestFromApi(userAgent: String): Pair<String, String>? {
+        return runCatching {
+            val req = Request.Builder()
+                .url("https://api.github.com/repos/$REPO/releases/latest")
+                .header("Accept", "application/vnd.github+json")
+                .header("User-Agent", userAgent)
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val body = resp.body?.string().orEmpty()
+                if (body.isBlank()) return null
+                val root = JSONObject(body)
+                val tagName = root.optString("tag_name").trim()
+                if (tagName.isBlank()) return null
+                val assets = root.optJSONArray("assets") ?: return null
+                for (i in 0 until assets.length()) {
+                    val a = assets.optJSONObject(i) ?: continue
+                    if (a.optString("name").endsWith(".apk")) {
+                        val url = a.optString("browser_download_url")
+                        if (url.isNotBlank()) return tagName to url
+                    }
+                }
+                null
+            }
+        }.getOrNull()
+    }
+
+    private fun resolveLatestFromRedirect(userAgent: String): Pair<String, String>? {
+        return runCatching {
+            val noRedirectClient = client.newBuilder().followRedirects(false).build()
+            val req = Request.Builder()
+                .url("https://github.com/$REPO/releases/latest")
+                .header("User-Agent", userAgent)
+                .build()
+            noRedirectClient.newCall(req).execute().use { resp ->
+                val loc = resp.header("Location").orEmpty()
+                val marker = "/releases/tag/"
+                if (!loc.contains(marker)) return null
+                val tag = loc.substringAfter(marker).substringBefore("?").substringBefore("#").trim()
+                if (tag.isBlank()) return null
+                tag to "https://github.com/$REPO/releases/download/$tag/app-release.apk"
+            }
+        }.getOrNull()
+    }
+
+    private const val REPO = "stickyfran/claromeco"
 
     private fun compareVersions(a: String, b: String): Int {
         val pa = a.split(".").map { it.toIntOrNull() ?: 0 }
