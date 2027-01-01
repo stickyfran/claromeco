@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 1,
-  "updatedAt": "2027-01-01T18:06:58Z",
+  "schemaVersion": 2,
+  "updatedAt": "2027-01-01T18:17:08Z",
   "engine": "playwright-chromium",
   "sources": {
     "planes": "https://www.claro.com.ar/personas/planes-prepago-pospago",
@@ -9,27 +9,899 @@
     "terminos_prepago": "https://www.claro.com.ar/personas/planes-prepago-pospago/terminos-condiciones-prepago"
   },
   "counts": {
-    "planes": 0,
-    "packs": 0,
+    "planes": 8,
+    "packs": 33,
     "prepagoPromos": 1,
     "tariffs": 5
   },
-  "planes": [],
-  "packs": [],
-  "prepagoPromos": [
+  "planes": [
     {
-      "kind": "prepago_promo",
-      "title": "Todo gratis x 30 días con tu primera recarga desde $9000",
-      "data": null,
+      "kind": "plan",
+      "segment": "prepago",
+      "title": "Prepago EPICO • conectate x 30 días",
+      "data": "5 GB",
+      "duration": "x 30 días",
+      "price": "$12000",
+      "priceWithoutTax": "$ 9.918",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "5 GB para navegar + 5 GB para Spotify y Redes x $12000",
+        "Prepago Épico",
+        "WhatsApp",
+        "50 minutos + 50 SMS",
+        "Noches Libres",
+        "Roaming Limítrofes"
+      ],
+      "isEpic": true,
+      "hasRoaming": true,
+      "hasWhatsapp": true,
+      "summary": "Prepago EPICO conectate x 30 días 5 GB para navegar + 5 GB para Spotify y Redes x $12000 Prepago Épico Tenés: WhatsApp 50 minutos + 50 SMS Noches Libres Roaming Limítrofes Lo quiero Precio sin impuestos: $ 9.918"
+    },
+    {
+      "kind": "plan",
+      "segment": "prepago",
+      "title": "conectate x 30 días • con tu recarga desde $9000",
+      "data": "2 GB",
       "duration": "x 30 días",
       "price": "$9000",
-      "allPrices": [
-        "$9000"
+      "priceWithoutTax": "$ 7.439",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "+ WhatsApp",
+        "+ Redes Sociales",
+        "+ Pack 2 GB",
+        "+ Llamadas ilimitadas a todas las compañías",
+        "+ Noches Libres (500 MB por noche para usar de 22:00 a 06:00 AM)"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "Prepago conectate x 30 días con tu recarga desde $9000 Tenés: + WhatsApp + Redes Sociales + Pack 2 GB + Llamadas ilimitadas a todas las compañías + Noches Libres (500 MB por noche para usar de 22:00 a 06:00 AM) Ver más Lo quiero Precio sin impuestos: $ 7.439"
+    },
+    {
+      "kind": "plan",
+      "segment": "prepago",
+      "title": "conectate x 5 días • Con tu recarga de $2000",
+      "data": null,
+      "duration": "x 5 días",
+      "price": "$2000",
+      "priceWithoutTax": "$ 1.653",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "WhatsApp x 5 días"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "Prepago conectate x 5 días Con tu recarga de $2000 Tenés: WhatsApp x 5 días Lo quiero Precio sin impuestos: $ 1.653"
+    },
+    {
+      "kind": "plan",
+      "segment": "pospago",
+      "title": "Control • 4 Gigas",
+      "data": "4 Gigas",
+      "duration": null,
+      "price": "$31.923",
+      "priceWithoutTax": "$ 26.382",
+      "originalPrice": "$63.845",
+      "discount": null,
+      "benefits": [
+        "/mes",
+        "Todos los GB de tu Plan para usar en Argentina y América",
+        "Incluye",
+        "15% Cashback pagando con Claro Pay​",
+        "3 meses gratis de Youtube Premium Plan individual",
+        "1 mes de Prime Video",
+        "1 mes del Plan Premium de Disney+",
+        "Con Claro en tu casa también ahorrás $4.000 x mes​"
       ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": false,
-      "summary": "Todo gratis x 30 días con tu primera recarga desde $9000"
+      "summary": "Control 4 Gigas $31.923 /mes Antes: $63.845 /mes Todos los GB de tu Plan para usar en Argentina y América Incluye 15% Cashback pagando con Claro Pay​ 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes​ Lo quiero Térm"
+    },
+    {
+      "kind": "plan",
+      "segment": "pospago",
+      "title": "Control • 7 Gigas",
+      "data": "7 Gigas",
+      "duration": null,
+      "price": "$36.288",
+      "priceWithoutTax": "$ 29.990",
+      "originalPrice": "$72.575",
+      "discount": null,
+      "benefits": [
+        "/mes",
+        "Todos los GB de tu Plan para usar en Argentina y América",
+        "Incluye",
+        "15% Cashback pagando con Claro Pay​",
+        "3 meses gratis de Youtube Premium Plan individual",
+        "1 mes de Prime Video",
+        "1 mes del Plan Premium de Disney+",
+        "Con Claro en tu casa también ahorrás $4.000 x mes​"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": false,
+      "summary": "Control 7 Gigas $36.288 /mes Antes: $72.575 /mes Todos los GB de tu Plan para usar en Argentina y América Incluye 15% Cashback pagando con Claro Pay​ 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes​ Lo quiero Térm"
+    },
+    {
+      "kind": "plan",
+      "segment": "pospago",
+      "title": "Control • 10 Gigas",
+      "data": "10 Gigas",
+      "duration": null,
+      "price": "$46.135",
+      "priceWithoutTax": "$ 38.128",
+      "originalPrice": "$92.270",
+      "discount": null,
+      "benefits": [
+        "/mes",
+        "Todos los GB de tu Plan para usar en Argentina, América y Europa",
+        "Incluye",
+        "15% Cashback pagando con Claro Pay​",
+        "3 meses gratis de Youtube Premium Plan individual",
+        "1 mes de Prime Video",
+        "1 mes del Plan Premium de Disney+",
+        "Con Claro en tu casa también ahorrás $4.000 x mes​"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": false,
+      "summary": "Control 10 Gigas $46.135 /mes Antes: $92.270 /mes Todos los GB de tu Plan para usar en Argentina, América y Europa Incluye 15% Cashback pagando con Claro Pay​ 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes​ Lo qu"
+    },
+    {
+      "kind": "plan",
+      "segment": "pospago",
+      "title": "Control • 30 Gigas",
+      "data": "30 Gigas",
+      "duration": null,
+      "price": "$61.518",
+      "priceWithoutTax": "$ 50.841",
+      "originalPrice": "$123.035",
+      "discount": null,
+      "benefits": [
+        "/mes",
+        "Todos los GB de tu Plan para usar en Argentina, América, Europa y Asia",
+        "Incluye",
+        "15% Cashback pagando con Claro Pay​",
+        "3 meses gratis de Youtube Premium Plan individual",
+        "1 mes de Prime Video",
+        "1 mes del Plan Premium de Disney+",
+        "Con Claro en tu casa también ahorrás $4.000 x mes​"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": false,
+      "summary": "Control 30 Gigas $61.518 /mes Antes: $123.035 /mes Todos los GB de tu Plan para usar en Argentina, América, Europa y Asia Incluye 15% Cashback pagando con Claro Pay​ 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes"
+    },
+    {
+      "kind": "plan",
+      "segment": "pospago",
+      "title": "Control • 50 Gigas",
+      "data": "50 Gigas",
+      "duration": null,
+      "price": "$70.743",
+      "priceWithoutTax": "$ 58.465",
+      "originalPrice": "$141.485",
+      "discount": null,
+      "benefits": [
+        "/mes",
+        "Todos los GB de tu Plan para usar en Argentina y Mundo",
+        "Incluye",
+        "15% Cashback pagando con Claro Pay​",
+        "3 meses gratis de Youtube Premium Plan individual",
+        "1 mes de Prime Video",
+        "1 mes del Plan Premium de Disney+",
+        "Con Claro en tu casa también ahorrás $4.000 x mes​"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": false,
+      "summary": "Control 50 Gigas $70.743 /mes Antes: $141.485 /mes Todos los GB de tu Plan para usar en Argentina y Mundo Incluye 15% Cashback pagando con Claro Pay​ 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes​ Lo quiero Térm"
+    }
+  ],
+  "packs": [
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "10 Gigas • x 1 noche",
+      "data": "10 Gigas",
+      "duration": "x 1 noche",
+      "price": "$ 1.005",
+      "priceWithoutTax": "$ 831",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Pack Noche",
+        "Para usar de 22:00 a 6:00 AM",
+        "WhatsApp",
+        "1.005"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 10 Gigas x 1 noche Pack Noche Para usar de 22:00 a 6:00 AM Incluye: WhatsApp $ 1.005 Lo quiero Precio sin impuestos: $ 831"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "15 Gigas • x 30 días",
+      "data": "15 Gigas",
+      "duration": "x 30 días",
+      "price": "$ 11.355",
+      "priceWithoutTax": "$ 9.385",
+      "originalPrice": "$ 22.710",
+      "discount": "50% de descuento",
+      "benefits": [
+        "WhatsApp",
+        "Redes sociales",
+        "11.355",
+        "50% de descuento",
+        "22.710"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 15 Gigas x 30 días Incluye: WhatsApp Redes sociales $ 11.355 50% de descuento Antes: $ 22.710 Lo quiero Precio sin impuestos: $ 9.385"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "10 Gigas • x 30 días",
+      "data": "10 Gigas",
+      "duration": "x 30 días",
+      "price": "$ 9.970",
+      "priceWithoutTax": "$ 8.240",
+      "originalPrice": "$ 19.940",
+      "discount": "50% de descuento",
+      "benefits": [
+        "WhatsApp",
+        "Redes sociales",
+        "9.970",
+        "50% de descuento",
+        "19.940"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 10 Gigas x 30 días Incluye: WhatsApp Redes sociales $ 9.970 50% de descuento Antes: $ 19.940 Lo quiero Precio sin impuestos: $ 8.240"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "1 Giga • x 3 días",
+      "data": "1 Giga",
+      "duration": "x 3 días",
+      "price": "$ 2.370",
+      "priceWithoutTax": "$ 1.959",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "WhatsApp",
+        "2.370"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 1 Giga x 3 días Incluye: WhatsApp $ 2.370 Lo quiero Precio sin impuestos: $ 1.959"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "1 Giga • x 7 días",
+      "data": "1 Giga",
+      "duration": "x 7 días",
+      "price": "$ 3.400",
+      "priceWithoutTax": "$ 2.810",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "WhatsApp",
+        "3.400"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 1 Giga x 7 días Incluye: WhatsApp $ 3.400 Lo quiero Precio sin impuestos: $ 2.810"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "2 Gigas • x 7 días",
+      "data": "2 Gigas",
+      "duration": "x 7 días",
+      "price": "$ 4.695",
+      "priceWithoutTax": "$ 3.880",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "WhatsApp",
+        "Redes sociales",
+        "4.695"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 2 Gigas x 7 días Incluye: WhatsApp Redes sociales $ 4.695 Lo quiero Precio sin impuestos: $ 3.880"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "2 Gigas • x 15 días",
+      "data": "2 Gigas",
+      "duration": "x 15 días",
+      "price": "$ 6.000",
+      "priceWithoutTax": "$ 4.959",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 2 Gigas x 15 días Incluye: WhatsApp Redes sociales $ 6.000 Lo quiero Precio sin impuestos: $ 4.959"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "3 Gigas • x 10 días",
+      "data": "3 Gigas",
+      "duration": "x 10 días",
+      "price": "$ 6.970",
+      "priceWithoutTax": "$ 5.760",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 3 Gigas x 10 días Incluye: WhatsApp Redes sociales $ 6.970 Lo quiero Precio sin impuestos: $ 5.760"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "7 Gigas • WhatsApp",
+      "data": "7 Gigas",
+      "duration": null,
+      "price": "$ 14.925",
+      "priceWithoutTax": "$ 12.335",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Válido hasta la renovación de tu abono"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 7 Gigas Incluye: WhatsApp Válido hasta la renovación de tu abono $ 14.925 Lo quiero Precio sin impuestos: $ 12.335"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "1 giga • x 7 días",
+      "data": "1 giga",
+      "duration": "x 7 días",
+      "price": "$ 4.000",
+      "priceWithoutTax": "$ 3.306",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Pack Roaming Limítrofes",
+        "Compralo para usarlo en:",
+        "Países limítrofes",
+        "Conocé más",
+        "Incluye WhatsApp"
+      ],
+      "isEpic": false,
+      "hasRoaming": true,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 1 giga x 7 días Pack Roaming Limítrofes Compralo para usarlo en: Países limítrofes Conocé más Incluye WhatsApp $ 4.000 Lo quiero Precio sin impuestos: $ 3.306"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "3 Gigas • x 15 días",
+      "data": "3 Gigas",
+      "duration": "x 15 días",
+      "price": "$ 9.000",
+      "priceWithoutTax": "$ 7.438",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Pack Roaming América",
+        "Compralo para usarlo en:",
+        "América",
+        "Conocé más",
+        "Incluye WhatsApp"
+      ],
+      "isEpic": false,
+      "hasRoaming": true,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 3 Gigas x 15 días Pack Roaming América Compralo para usarlo en: América Conocé más Incluye WhatsApp $ 9.000 Lo quiero Precio sin impuestos: $ 7.438"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "1 Giga • x 7 días",
+      "data": "1 Giga",
+      "duration": "x 7 días",
+      "price": "$ 6.500",
+      "priceWithoutTax": "$ 5.372",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Pack Roaming Europa",
+        "Compralo para usarlo en:",
+        "Europa",
+        "Conocé más",
+        "Incluye WhatsApp"
+      ],
+      "isEpic": false,
+      "hasRoaming": true,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 1 Giga x 7 días Pack Roaming Europa Compralo para usarlo en: Europa Conocé más Incluye WhatsApp $ 6.500 Lo quiero Precio sin impuestos: $ 5.372"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "5 Gigas • x 30 días",
+      "data": "5 Gigas",
+      "duration": "x 30 días",
+      "price": "$ 20.000",
+      "priceWithoutTax": "$ 16.529",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Pack Roaming Europa",
+        "Compralo para usarlo en:",
+        "Europa",
+        "Conocé más",
+        "Incluye WhatsApp"
+      ],
+      "isEpic": false,
+      "hasRoaming": true,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 5 Gigas x 30 días Pack Roaming Europa Compralo para usarlo en: Europa Conocé más Incluye WhatsApp $ 20.000 Lo quiero Precio sin impuestos: $ 16.529"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "1 Giga • x 7 días",
+      "data": "1 Giga",
+      "duration": "x 7 días",
+      "price": "$ 13.000",
+      "priceWithoutTax": "$ 10.744",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Pack Roaming Asia y Oceanía",
+        "Compralo para usarlo en:",
+        "Asia y Oceanía",
+        "Conocé más",
+        "Incluye WhatsApp"
+      ],
+      "isEpic": false,
+      "hasRoaming": true,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 1 Giga x 7 días Pack Roaming Asia y Oceanía Compralo para usarlo en: Asia y Oceanía Conocé más Incluye WhatsApp $ 13.000 Lo quiero Precio sin impuestos: $ 10.744"
+    },
+    {
+      "kind": "pack",
+      "segment": "pospago",
+      "title": "1 Giga • x 7 días",
+      "data": "1 Giga",
+      "duration": "x 7 días",
+      "price": "$ 15.000",
+      "priceWithoutTax": "$ 12.397",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Pack Roaming Resto del mundo",
+        "Compralo para usarlo en:",
+        "Resto del mundo",
+        "Conocé más",
+        "Incluye WhatsApp"
+      ],
+      "isEpic": false,
+      "hasRoaming": true,
+      "hasWhatsapp": true,
+      "summary": "POSPAGO 1 Giga x 7 días Pack Roaming Resto del mundo Compralo para usarlo en: Resto del mundo Conocé más Incluye WhatsApp $ 15.000 Lo quiero Precio sin impuestos: $ 12.397"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "10 Gigas • x 30 días",
+      "data": "10 Gigas",
+      "duration": "x 30 días",
+      "price": "$ 12.000",
+      "priceWithoutTax": "$ 9.918",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "5 GB para navegar + 5 GB para Spotify y Redes",
+        "Prepago Épico",
+        "WhatsApp",
+        "50 minutos + 50 SMS",
+        "Noches Libres",
+        "Roaming Limítrofes",
+        "5GB exclusivos para usar en:"
+      ],
+      "isEpic": true,
+      "hasRoaming": true,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 10 Gigas x 30 días 5 GB para navegar + 5 GB para Spotify y Redes Prepago Épico Incluye: WhatsApp 50 minutos + 50 SMS Noches Libres Roaming Limítrofes 5GB exclusivos para usar en: $ 12.000 Lo quiero Precio sin impuestos: $ 9.918"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "10 Gigas • x 1 noche",
+      "data": "10 Gigas",
+      "duration": "x 1 noche",
+      "price": "$ 1.060",
+      "priceWithoutTax": "$ 877",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "¡Este Pack tiene Cashback! Tu plata vuelve",
+        "Pack Noche para usar de 22:00 a 06:00 am",
+        "WhatsApp"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 10 Gigas x 1 noche ¡Este Pack tiene Cashback! Tu plata vuelve Pack Noche para usar de 22:00 a 06:00 am Incluye: WhatsApp $ 1.060 Lo quiero Precio sin impuestos: $ 877"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "PACK COMBO • 15 Gigas",
+      "data": "15 Gigas",
+      "duration": "x 30 días",
+      "price": "$ 17.300",
+      "priceWithoutTax": "$ 16.819",
+      "originalPrice": "$20.350",
+      "discount": "15% de descuento",
+      "benefits": [
+        "x 30 días",
+        "WhatsApp",
+        "1000 SMS",
+        "Claro TV20+",
+        "1000 minutos",
+        "Redes sociales",
+        "15% de descuento"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PACK COMBO 15 Gigas x 30 días Incluye: WhatsApp 1000 SMS Claro TV20+ 1000 minutos Redes sociales $ 17.300 15% de descuento Antes: $20.350 Lo quiero Precio sin impuestos: $ 16.819"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "2 Gigas • x 3 días",
+      "data": "2 Gigas",
+      "duration": "x 3 días",
+      "price": "$ 4.170",
+      "priceWithoutTax": "$ 3.447",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Renovación Automática",
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 2 Gigas x 3 días Renovación Automática Incluye: WhatsApp Redes sociales $ 4.170 Lo quiero Precio sin impuestos: $ 3.447"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "2 Gigas • x 7 días",
+      "data": "2 Gigas",
+      "duration": "x 7 días",
+      "price": "$ 5.440",
+      "priceWithoutTax": "$ 4.496",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Renovación Automática",
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 2 Gigas x 7 días Renovación Automática Incluye: WhatsApp Redes sociales $ 5.440 Lo quiero Precio sin impuestos: $ 4.496"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "PACK COMBO • 10 Gigas",
+      "data": "10 Gigas",
+      "duration": "x 30 días",
+      "price": "$ 14.560",
+      "priceWithoutTax": "$ 13.372",
+      "originalPrice": "$16.180",
+      "discount": "10% de descuento",
+      "benefits": [
+        "x 30 días",
+        "WhatsApp",
+        "Claro TV20+",
+        "500 minutos + 500 SMS",
+        "Redes sociales",
+        "10% de descuento"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PACK COMBO 10 Gigas x 30 días Incluye: WhatsApp Claro TV20+ 500 minutos + 500 SMS Redes sociales $ 14.560 10% de descuento Antes: $16.180 Lo quiero Precio sin impuestos: $ 13.372"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "1 Giga • x 3 días",
+      "data": "1 Giga",
+      "duration": "x 3 días",
+      "price": "$ 2.490",
+      "priceWithoutTax": "$ 2.058",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Renovación Automática",
+        "WhatsApp"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 1 Giga x 3 días Renovación Automática Incluye: WhatsApp $ 2.490 Lo quiero Precio sin impuestos: $ 2.058"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "1 Giga • x 7 días",
+      "data": "1 Giga",
+      "duration": "x 7 días",
+      "price": "$ 3.370",
+      "priceWithoutTax": "$ 2.786",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Renovación Automática",
+        "WhatsApp"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 1 Giga x 7 días Renovación Automática Incluye: WhatsApp $ 3.370 Lo quiero Precio sin impuestos: $ 2.786"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "4 Gigas • x 7 días",
+      "data": "4 Gigas",
+      "duration": "x 7 días",
+      "price": "$ 8.330",
+      "priceWithoutTax": "$ 6.885",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Combo Renovable",
+        "WhatsApp",
+        "200 SMS + 200 MIN"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 4 Gigas x 7 días Combo Renovable Incluye: WhatsApp 200 SMS + 200 MIN $ 8.330 Lo quiero Precio sin impuestos: $ 6.885"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "2 Gigas • x 30 días",
+      "data": "2 Gigas",
+      "duration": "x 30 días",
+      "price": "$ 7.100",
+      "priceWithoutTax": "$ 5.868",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Renovación Automática",
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 2 Gigas x 30 días Renovación Automática Incluye: WhatsApp Redes sociales $ 7.100 Lo quiero Precio sin impuestos: $ 5.868"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "6 Gigas • x 30 días",
+      "data": "6 Gigas",
+      "duration": "x 30 días",
+      "price": "$ 11.240",
+      "priceWithoutTax": "$ 9.290",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Combo Renovable",
+        "WhatsApp",
+        "Pack TV 20+",
+        "500 SMS + 500 MIN"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 6 Gigas x 30 días Combo Renovable Incluye: WhatsApp Pack TV 20+ 500 SMS + 500 MIN $ 11.240 Lo quiero Precio sin impuestos: $ 9.290"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "25 Gigas • x 30 días",
+      "data": "25 Gigas",
+      "duration": "x 30 días",
+      "price": "$ 32.800",
+      "priceWithoutTax": "$ 27.108",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Combo Gigante",
+        "WhatsApp",
+        "Pack TV 20+",
+        "1000 SMS + 1000 MIN",
+        "Redes sociales"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 25 Gigas x 30 días Combo Gigante Incluye: WhatsApp Pack TV 20+ 1000 SMS + 1000 MIN Redes sociales $ 32.800 Lo quiero Precio sin impuestos: $ 27.108"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "40 Gigas • x 60 días",
+      "data": "40 Gigas",
+      "duration": "x 60 días",
+      "price": "$ 43.500",
+      "priceWithoutTax": "$ 35.951",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Combo Gigante",
+        "WhatsApp",
+        "2000 SMS + 2000 MIN",
+        "Redes sociales"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 40 Gigas x 60 días Combo Gigante Incluye: WhatsApp 2000 SMS + 2000 MIN Redes sociales $ 43.500 Lo quiero Precio sin impuestos: $ 35.951"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "3 Gigas • x 7 días",
+      "data": "3 Gigas",
+      "duration": "x 7 días",
+      "price": "$ 6.830",
+      "priceWithoutTax": "$ 5.645",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 3 Gigas x 7 días Incluye: WhatsApp Redes sociales $ 6.830 Lo quiero Precio sin impuestos: $ 5.645"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "3 Gigas • x 20 días",
+      "data": "3 Gigas",
+      "duration": "x 20 días",
+      "price": "$ 8.050",
+      "priceWithoutTax": "$ 6.653",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 3 Gigas x 20 días Incluye: WhatsApp Redes sociales $ 8.050 Lo quiero Precio sin impuestos: $ 6.653"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "1 Giga • x 30 días",
+      "data": "1 Giga",
+      "duration": "x 30 días",
+      "price": "$ 4.450",
+      "priceWithoutTax": "$ 3.678",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "WhatsApp"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "PREPAGO 1 Giga x 30 días Incluye: WhatsApp $ 4.450 Lo quiero Precio sin impuestos: $ 3.678"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "200 minutos • x 7 días",
+      "data": null,
+      "duration": "x 7 días",
+      "price": "$ 6.030",
+      "priceWithoutTax": "$ 4.984",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Pack Llamadas"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": false,
+      "summary": "PREPAGO 200 minutos x 7 días Pack Llamadas $ 6.030 Lo quiero Precio sin impuestos: $ 4.984"
+    },
+    {
+      "kind": "pack",
+      "segment": "prepago",
+      "title": "500 SMS • x 7 días",
+      "data": null,
+      "duration": "x 7 días",
+      "price": "$ 3.425",
+      "priceWithoutTax": "$ 2.831",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "Pack SMS"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": false,
+      "summary": "PREPAGO 500 SMS x 7 días Pack SMS $ 3.425 Lo quiero Precio sin impuestos: $ 2.831"
+    }
+  ],
+  "prepagoPromos": [
+    {
+      "kind": "prepago_promo",
+      "segment": "prepago",
+      "title": "Te regalamos por 3 meses 10 GIGAS + 1GB de redes sociales • WhatsApp",
+      "data": "10 GIGAS",
+      "duration": "x 30 días",
+      "price": "$9000",
+      "priceWithoutTax": "$7439",
+      "originalPrice": null,
+      "discount": null,
+      "benefits": [
+        "+ Llamadas ilimitadas a todos los Claro",
+        "Todo gratis x 30 días con tu primera recarga desde $9000",
+        "Ver términos y condiciones"
+      ],
+      "isEpic": false,
+      "hasRoaming": false,
+      "hasWhatsapp": true,
+      "summary": "Prepago Te regalamos por 3 meses 10 GIGAS + 1GB de redes sociales WhatsApp + Llamadas ilimitadas a todos los Claro Todo gratis x 30 días con tu primera recarga desde $9000 Precio sin impuesto: $7439 Lo quiero Ver términos y condiciones"
     }
   ],
   "tariffs": [
