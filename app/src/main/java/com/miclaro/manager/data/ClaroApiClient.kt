@@ -553,13 +553,30 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             Regex("""(exclusiv|redes|música|musica|video|whatsapp|gratis)""", RegexOption.IGNORE_CASE)
         }
 
-        card.select("img[alt], [aria-label], [title]").forEach { el ->
-            val label = sequenceOf(el.attr("alt"), el.attr("aria-label"), el.attr("title"))
+        card.select("img, svg, [aria-label], [title]").forEach { el ->
+            val attrs = sequenceOf(el.attr("alt"), el.attr("aria-label"), el.attr("title"))
                 .map { it.trim() }
-                .firstOrNull { it.isNotBlank() }
-                ?: return@forEach
-            if (benefitRegex.containsMatchIn(label)) {
-                extras.add(label)
+                .filter { it.isNotBlank() }
+                .toList()
+            val filename = el.attr("src").substringBefore("?").substringAfterLast("/").trim()
+            val matched = attrs.firstOrNull { benefitRegex.containsMatchIn(it) }
+            if (matched != null) {
+                extras.add(matched)
+            } else {
+                val blob = (attrs + filename).joinToString(" ").lowercase()
+                val detected = listOf(
+                    "whatsapp" to "WhatsApp",
+                    "instagram" to "Instagram",
+                    "tiktok" to "TikTok",
+                    "spotify" to "Spotify",
+                    "youtube" to "YouTube",
+                    "facebook" to "Facebook",
+                    "freefire" to "Free Fire",
+                    "free-fire" to "Free Fire",
+                    "redes" to "Redes sociales",
+                    "rrss" to "Redes sociales"
+                ).firstOrNull { (token, _) -> blob.contains(token) }?.second
+                if (detected != null) extras.add(detected)
             }
         }
 
@@ -740,7 +757,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
     }
 
     companion object {
-        const val CATALOG_SCHEMA_VERSION = 5
+        const val CATALOG_SCHEMA_VERSION = 6
         const val BASE_URL = "https://m-miclaro.claro.com.ar"
         const val HOME_URL = "$BASE_URL/home"
         const val PACKS_URL = "https://simple.claro.com.ar/inicio/?sessionOrigin=mimoPdc"

@@ -49,7 +49,13 @@ fun PacksCatalogSheet(
     onBuyPack: (AvailablePack) -> Unit,
     onOpenFullWebCatalog: () -> Unit
 ) {
-    var selectedFilter by remember { mutableStateOf(PackDurationFilter.MONTH) }
+    var selectedFilter by remember { mutableStateOf(PackDurationFilter.ALL) }
+
+    val countsByFilter = remember(line.availablePacks) {
+        PackDurationFilter.entries.associateWith { filter ->
+            line.availablePacks.count { pack -> matchesDurationFilter(pack, filter) }
+        }
+    }
 
     val filteredAndSortedPacks = remember(line.availablePacks, selectedFilter) {
         line.availablePacks
@@ -69,7 +75,7 @@ fun PacksCatalogSheet(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Saldo disponible: ${line.balance}",
+                text = "Saldo disponible: ${line.balance} • ${line.availablePacks.size} packs",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -83,10 +89,11 @@ fun PacksCatalogSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PackDurationFilter.entries.forEach { filter ->
+                        val count = countsByFilter[filter] ?: 0
                         FilterChip(
                             selected = selectedFilter == filter,
                             onClick = { selectedFilter = filter },
-                            label = { Text(filter.label) }
+                            label = { Text("${filter.label} ($count)") }
                         )
                     }
                 }
