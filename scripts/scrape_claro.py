@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Scrape public Claro Argentina plans, packs, and prepago promos & validate config/claro-rules.json.
 
-Uses Playwright (Chromium) when available to handle JS-rendered pages, and falls back to
-urllib when run with --no-browser or when Playwright is not installed.
+Uses Playwright (Chromium) to click segment tabs (Prepago / Pospago) and pagination buttons
+on claro.com.ar, and falls back to urllib when run with --no-browser or without Playwright.
+
+Card extraction is anchored on CTA buttons ("Lo quiero") and walks up to the tightest card
+container, so it stays resilient even when Claro changes CSS module class names.
 
 Outputs:
   - data/claro_public_catalog.json
@@ -38,6 +41,16 @@ PUBLIC_URLS = {
 USER_AGENT = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+)
+
+PRICE_RE = re.compile(r"\$\s*[\d\.]+(?:,\d+)?")
+NO_TAX_RE = re.compile(r"Precio sin impuestos?:\s*(\$\s*[\d\.]+(?:,\d+)?)", re.IGNORECASE)
+DISCOUNT_RE = re.compile(r"(\d+%\s*(?:de\s*)?(?:descuento|OFF))", re.IGNORECASE)
+BEFORE_PRICE_RE = re.compile(r"Antes:\s*(\$\s*[\d\.]+(?:,\d+)?)", re.IGNORECASE)
+DATA_RE = re.compile(r"\b(\d+(?:[.,]\d+)?\s*(?:GB|GIGAS?|MB|MEGAS?))\b", re.IGNORECASE)
+DURATION_RE = re.compile(
+    r"\b(x\s*\d+\s*(?:d[ií]as?|noches?|mes(?:es)?|a[nñ]os?)|\d+\s*d[ií]as?|por\s*mes|mensual)\b",
+    re.IGNORECASE,
 )
 
 
@@ -83,134 +96,142 @@ def validate_rules_config(path: Path) -> dict[str, Any]:
     }
 
 
-def fetch_html_urllib(url: str, timeout: int = 25) -> str:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "es-AR,es;q=0.9",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        charset = resp.headers.get_content_charset() or "utf-8"
-        return resp.read().decode(charset, errors="replace")
-
-
-def fetch_pages_with_playwright(urls: dict[str, str]) -> dict[str, tuple[str | None, str | None]]:
-    from playwright.sync_api import sync_playwright
-
-    results: dict[str, tuple[str | None, str | None]] = {}
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(
-            user_agent=USER_AGENT,
-            locale="es-AR",
-            viewport={"width": 412, "height": 915},
-        )
-        page = context.new_page()
-        for name, url in urls.items():
-            try:
-                page.goto(url, wait_until="domcontentloaded", timeout=35_000)
-                try:
-                    page.wait_for_load_state("networkidle", timeout=10_000)
-                except Exception:
-                    pass
-                results[name] = (page.content(), None)
-            except Exception as exc:
-                results[name] = (None, str(exc))
-        browser.close()
-    return results
-
-
-def fetch_pages_without_browser(urls: dict[str, str]) -> dict[str, tuple[str | None, str | None]]:
-    results: dict[str, tuple[str | None, str | None]] = {}
-    for name, url in urls.items():
-        try:
-            results[name] = (fetch_html_urllib(url), None)
-        except Exception as exc:
-            results[name] = (None, str(exc))
-    return results
-
-
 def clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def extract_cards(html: str, kind: str) -> list[dict[str, Any]]:
+def extract_lines(el: Any) -> list[str]:
+    lines: list[str] = []
+    for raw in el.get_text("\n", strip=True).splitlines():
+        line = clean_text(raw)
+        if not line:
+            continue
+        if line.lower() in {"lo quiero", "ver más", "ver mas", "ver más arrow icon", "incluye:", "tenés:"}:
+            continue
+        if line not in lines:
+            lines.append(line)
+    return lines
+
+
+def count_cta_matches(el: Any) -> int:
+    text = clean_text(el.get_text(" ", strip=True)).lower()
+    return text.count("lo quiero")
+
+
+def extract_cards_from_html(html: str, kind: str, segment: str) -> list[dict[str, Any]]:
     soup = BeautifulSoup(html, "html.parser")
     items: list[dict[str, Any]] = []
     seen: set[str] = set()
 
-    price_re = re.compile(r"\$\s*[\d\.]+(?:,\d+)?")
-    data_re = re.compile(r"\b(\d+(?:[.,]\d+)?\s*(?:GB|GIGAS?|MB|MEGAS?))\b", re.IGNORECASE)
-    duration_re = re.compile(r"\b(x\s*\d+\s*(?:d[ií]as?|noche|mes(?:es)?|a[nñ]o)|30\s*d[ií]as?|7\s*d[ií]as?|3\s*d[ií]as?|1\s*d[ií]a|1\s*noche)\b", re.IGNORECASE)
+    # Anchor on every "Lo quiero" CTA element and walk up to the tightest single-card container.
+    cta_nodes = [
+        el
+        for el in soup.find_all(["a", "button", "span", "div"])
+        if clean_text(el.get_text(" ", strip=True)).lower() == "lo quiero"
+        and not el.find(["a", "button"], string=re.compile(r"lo\s+quiero", re.IGNORECASE))
+    ]
 
-    # First check structured JSON-LD / __NEXT_DATA__ if present
-    for script in soup.select('script[type="application/ld+json"]'):
-        raw = (script.string or "").strip()
-        if not raw:
-            continue
-        try:
-            payload = json.loads(raw)
-        except Exception:
-            continue
-        if isinstance(payload, dict) and payload.get("@type") == "Product":
-            name = clean_text(str(payload.get("name", "")))
-            if name and name not in seen:
-                seen.add(name)
-                offers = payload.get("offers") or {}
-                items.append(
-                    {
-                        "kind": kind,
-                        "title": name,
-                        "price": str(offers.get("price", "")) if isinstance(offers, dict) else "",
-                        "raw": clean_text(str(payload.get("description", "")))[:240],
-                    }
-                )
+    for cta in cta_nodes:
+        card = None
+        parent = cta.parent
+        for _ in range(10):
+            if parent is None or parent.name in {"body", "html"}:
+                break
+            if count_cta_matches(parent) > 1:
+                break
+            text = clean_text(parent.get_text(" ", strip=True))
+            has_price = bool(PRICE_RE.search(text))
+            has_detail = bool(DATA_RE.search(text) or DURATION_RE.search(text) or NO_TAX_RE.search(text))
+            if has_price and has_detail and len(text) <= 950:
+                card = parent
+                # Keep climbing only one level further if parent still has 1 CTA and captures the card header/badge.
+                grand = parent.parent
+                if (
+                    grand is not None
+                    and grand.name not in {"body", "html", "main"}
+                    and count_cta_matches(grand) == 1
+                    and len(clean_text(grand.get_text(" ", strip=True))) <= 950
+                ):
+                    parent = grand
+                    continue
+                break
+            parent = parent.parent
 
-    # Generic resilient card extraction across Claro Contentful/React layouts
-    candidates = soup.select("article, [class*='card' i], [class*='plan' i], [class*='pack' i], li")
-    for el in candidates:
-        text = clean_text(el.get_text(" ", strip=True))
-        if len(text) < 25 or len(text) > 700:
-            continue
-        has_price = bool(price_re.search(text))
-        has_data = bool(data_re.search(text))
-        has_keyword = any(
-            kw in text.lower()
-            for kw in ("prepago", "pospago", "giga", "gb", "pack", "recarg", "roaming", "épico", "epico")
-        )
-        if not ((has_price and (has_data or has_keyword)) or ("épico" in text.lower() and has_keyword)):
+        if card is None:
             continue
 
-        # Skip huge parent containers if they contain smaller matching cards
-        if len(el.select("article, [class*='card' i]")) > 2:
+        full_text = clean_text(card.get_text(" ", strip=True))
+        lower = full_text.lower()
+        # Filter out non-plan hero banners that only say "Recargá $2000 Lo quiero"
+        if len(full_text) < 35:
             continue
 
-        title_el = el.select_one("h1, h2, h3, h4, strong")
-        title = clean_text(title_el.get_text(" ", strip=True)) if title_el else text[:80]
-        dedup_key = f"{title.lower()}|{price_re.findall(text)[:1]}"
+        lines = extract_lines(card)
+        prices = PRICE_RE.findall(full_text)
+        no_tax_match = NO_TAX_RE.search(full_text)
+        discount_match = DISCOUNT_RE.search(full_text)
+        before_match = BEFORE_PRICE_RE.search(full_text)
+        data_amounts = DATA_RE.findall(full_text)
+        durations = DURATION_RE.findall(full_text)
+
+        # Pick a meaningful title (avoid noise lines like "POSPAGO", "PREPAGO", "negro", prices)
+        title_parts: list[str] = []
+        for line in lines:
+            ll = line.lower()
+            if ll in {"pospago", "prepago", "whatsapp negro", "rrss negro", "icon smartphone color gris", "icono smartphone hombre gris", "icono planeta flecha global"}:
+                continue
+            if line.startswith("$") or ll.startswith("precio sin impuesto") or ll.startswith("antes:"):
+                continue
+            if discount_match and line == discount_match.group(1):
+                continue
+            title_parts.append(line)
+            if len(title_parts) == 2:
+                break
+        title = " • ".join(title_parts) if title_parts else full_text[:90]
+
+        # Build clean benefits list skipping header/price/icon alt noise
+        benefits = [
+            line
+            for line in lines
+            if not line.startswith("$")
+            and not line.lower().startswith("precio sin impuesto")
+            and not line.lower().startswith("antes:")
+            and "icono" not in line.lower()
+            and "icon " not in line.lower()
+            and "negro" not in line.lower()
+            and line.lower() not in {"pospago", "prepago"}
+            and line not in title_parts
+            and len(line) <= 90
+        ]
+
+        # Detect explicit segment from badge inside card if present
+        detected_segment = segment
+        if re.search(r"\bpospago\b", lower) and not re.search(r"\bprepago\b", lower):
+            detected_segment = "pospago"
+        elif re.search(r"\bprepago\b", lower) and not re.search(r"\bpospago\b", lower):
+            detected_segment = "prepago"
+
+        dedup_key = f"{detected_segment}|{title.lower()}|{prices[0] if prices else ''}|{durations[0].lower() if durations else ''}"
         if dedup_key in seen:
             continue
         seen.add(dedup_key)
 
-        prices = price_re.findall(text)
-        data_amounts = data_re.findall(text)
-        durations = duration_re.findall(text)
-
         items.append(
             {
                 "kind": kind,
-                "title": title[:120],
+                "segment": detected_segment,
+                "title": title[:140],
                 "data": data_amounts[0] if data_amounts else None,
                 "duration": durations[0] if durations else None,
                 "price": prices[0] if prices else None,
-                "allPrices": prices[:4],
-                "isEpic": "épico" in text.lower() or "epico" in text.lower(),
-                "hasRoaming": "roaming" in text.lower(),
-                "hasWhatsapp": "whatsapp" in text.lower(),
-                "summary": text[:300],
+                "priceWithoutTax": no_tax_match.group(1) if no_tax_match else None,
+                "originalPrice": before_match.group(1) if before_match else None,
+                "discount": discount_match.group(1) if discount_match else None,
+                "benefits": benefits[:8],
+                "isEpic": "épico" in lower or "epico" in lower,
+                "hasRoaming": "roaming" in lower,
+                "hasWhatsapp": "whatsapp" in lower,
+                "summary": full_text[:320],
             }
         )
 
@@ -235,6 +256,211 @@ def extract_prepago_tariffs(html: str) -> list[dict[str, str]]:
     return tariffs
 
 
+def merge_unique(target: list[dict[str, Any]], incoming: list[dict[str, Any]], seen: set[str]) -> int:
+    added = 0
+    for item in incoming:
+        key = f"{item['segment']}|{item['title'].lower()}|{item.get('price')}|{item.get('duration')}"
+        if key not in seen:
+            seen.add(key)
+            target.append(item)
+            added += 1
+    return added
+
+
+def click_tab_by_text(page: Any, labels: list[str]) -> bool:
+    for label in labels:
+        try:
+            locator = page.locator("button, [role='tab'], a").filter(
+                has_text=re.compile(rf"^\s*{re.escape(label)}\s*$", re.IGNORECASE)
+            )
+            if locator.count() > 0:
+                locator.first.click(timeout=5_000)
+                page.wait_for_timeout(1_200)
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def scrape_paginated(page: Any, kind: str, segment: str, seen: set[str], out: list[dict[str, Any]]) -> int:
+    added = merge_unique(out, extract_cards_from_html(page.content(), kind, segment), seen)
+    for page_num in ("2", "3", "4"):
+        try:
+            btn = page.locator("button, [role='button'], a").filter(
+                has_text=re.compile(rf"^\s*{page_num}\s*$")
+            )
+            if btn.count() == 0:
+                break
+            if not btn.first.is_visible():
+                break
+            btn.first.click(timeout=4_000)
+            page.wait_for_timeout(1_000)
+            added += merge_unique(out, extract_cards_from_html(page.content(), kind, segment), seen)
+        except Exception:
+            break
+    return added
+
+
+def scrape_with_playwright() -> dict[str, Any]:
+    from playwright.sync_api import sync_playwright
+
+    planes: list[dict[str, Any]] = []
+    packs: list[dict[str, Any]] = []
+    prepago_promos: list[dict[str, Any]] = []
+    tariffs: list[dict[str, str]] = []
+    page_status: dict[str, Any] = {}
+    seen_planes: set[str] = set()
+    seen_packs: set[str] = set()
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(
+            user_agent=USER_AGENT,
+            locale="es-AR",
+            viewport={"width": 412, "height": 915},
+        )
+        page = context.new_page()
+
+        # 1. Planes Prepago & Pospago
+        try:
+            page.goto(PUBLIC_URLS["planes"], wait_until="domcontentloaded", timeout=35_000)
+            try:
+                page.wait_for_load_state("networkidle", timeout=10_000)
+            except Exception:
+                pass
+            page.wait_for_timeout(1_500)
+            html_default = page.content()
+            c_default = merge_unique(planes, extract_cards_from_html(html_default, "plan", "prepago"), seen_planes)
+            c_pos = 0
+            if click_tab_by_text(page, ["Pospago", "Para Pospago"]):
+                c_pos = merge_unique(planes, extract_cards_from_html(page.content(), "plan", "pospago"), seen_planes)
+            c_pre = 0
+            if click_tab_by_text(page, ["Prepago", "Para Prepago"]):
+                c_pre = merge_unique(planes, extract_cards_from_html(page.content(), "plan", "prepago"), seen_planes)
+            page_status["planes"] = {
+                "ok": True,
+                "url": PUBLIC_URLS["planes"],
+                "bytes": len(html_default),
+                "added": {"default": c_default, "pospago": c_pos, "prepago": c_pre},
+            }
+        except Exception as exc:
+            page_status["planes"] = {"ok": False, "url": PUBLIC_URLS["planes"], "error": str(exc)}
+
+        # 2. Packs de Internet (Para Pospago + Para Prepago + pagination)
+        try:
+            page.goto(PUBLIC_URLS["packs"], wait_until="domcontentloaded", timeout=35_000)
+            try:
+                page.wait_for_load_state("networkidle", timeout=10_000)
+            except Exception:
+                pass
+            page.wait_for_timeout(1_500)
+            html_packs = page.content()
+            c_pos_packs = scrape_paginated(page, "pack", "pospago", seen_packs, packs)
+            c_pre_packs = 0
+            if click_tab_by_text(page, ["Para Prepago", "Prepago"]):
+                c_pre_packs = scrape_paginated(page, "pack", "prepago", seen_packs, packs)
+            page_status["packs"] = {
+                "ok": True,
+                "url": PUBLIC_URLS["packs"],
+                "bytes": len(html_packs),
+                "added": {"pospago": c_pos_packs, "prepago": c_pre_packs},
+            }
+        except Exception as exc:
+            page_status["packs"] = {"ok": False, "url": PUBLIC_URLS["packs"], "error": str(exc)}
+
+        # 3. Elegí Prepago promos
+        try:
+            page.goto(PUBLIC_URLS["prepago"], wait_until="domcontentloaded", timeout=35_000)
+            try:
+                page.wait_for_load_state("networkidle", timeout=10_000)
+            except Exception:
+                pass
+            page.wait_for_timeout(1_000)
+            html_prepago = page.content()
+            prepago_promos = extract_cards_from_html(html_prepago, "prepago_promo", "prepago")
+            page_status["prepago"] = {"ok": True, "url": PUBLIC_URLS["prepago"], "bytes": len(html_prepago)}
+        except Exception as exc:
+            page_status["prepago"] = {"ok": False, "url": PUBLIC_URLS["prepago"], "error": str(exc)}
+
+        # 4. Términos y precios Prepago
+        try:
+            page.goto(PUBLIC_URLS["terminos_prepago"], wait_until="domcontentloaded", timeout=35_000)
+            try:
+                page.wait_for_load_state("networkidle", timeout=8_000)
+            except Exception:
+                pass
+            html_terms = page.content()
+            tariffs = extract_prepago_tariffs(html_terms)
+            page_status["terminos_prepago"] = {
+                "ok": True,
+                "url": PUBLIC_URLS["terminos_prepago"],
+                "bytes": len(html_terms),
+            }
+        except Exception as exc:
+            page_status["terminos_prepago"] = {
+                "ok": False,
+                "url": PUBLIC_URLS["terminos_prepago"],
+                "error": str(exc),
+            }
+
+        browser.close()
+
+    return {
+        "engine": "playwright-chromium",
+        "pages": page_status,
+        "planes": planes,
+        "packs": packs,
+        "prepagoPromos": prepago_promos,
+        "tariffs": tariffs,
+    }
+
+
+def fetch_html_urllib(url: str, timeout: int = 25) -> str:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "es-AR,es;q=0.9",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        charset = resp.headers.get_content_charset() or "utf-8"
+        return resp.read().decode(charset, errors="replace")
+
+
+def scrape_without_browser() -> dict[str, Any]:
+    page_status: dict[str, Any] = {}
+    planes: list[dict[str, Any]] = []
+    packs: list[dict[str, Any]] = []
+    prepago_promos: list[dict[str, Any]] = []
+    tariffs: list[dict[str, str]] = []
+
+    for name, url in PUBLIC_URLS.items():
+        try:
+            html = fetch_html_urllib(url)
+            page_status[name] = {"ok": True, "url": url, "bytes": len(html)}
+            if name == "planes":
+                planes = extract_cards_from_html(html, "plan", "prepago")
+            elif name == "packs":
+                packs = extract_cards_from_html(html, "pack", "pospago")
+            elif name == "prepago":
+                prepago_promos = extract_cards_from_html(html, "prepago_promo", "prepago")
+            elif name == "terminos_prepago":
+                tariffs = extract_prepago_tariffs(html)
+        except Exception as exc:
+            page_status[name] = {"ok": False, "url": url, "error": str(exc)}
+
+    return {
+        "engine": "urllib-bs4",
+        "pages": page_status,
+        "planes": planes,
+        "packs": packs,
+        "prepagoPromos": prepago_promos,
+        "tariffs": tariffs,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Scrape public Claro Argentina plans & packs.")
     parser.add_argument("--no-browser", action="store_true", help="Skip Playwright and use urllib.")
@@ -242,62 +468,39 @@ def main() -> int:
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     now_iso = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-
     rules_check = validate_rules_config(CONFIG_PATH)
 
-    used_browser = False
     if args.no_browser:
-        pages = fetch_pages_without_browser(PUBLIC_URLS)
+        scraped = scrape_without_browser()
     else:
         try:
-            pages = fetch_pages_with_playwright(PUBLIC_URLS)
-            used_browser = True
+            scraped = scrape_with_playwright()
         except Exception as exc:
             print(f"[warn] Playwright unavailable ({exc}); falling back to urllib.", file=sys.stderr)
-            pages = fetch_pages_without_browser(PUBLIC_URLS)
-
-    page_status: dict[str, Any] = {}
-    planes: list[dict[str, Any]] = []
-    packs: list[dict[str, Any]] = []
-    prepago_promos: list[dict[str, Any]] = []
-    tariffs: list[dict[str, str]] = []
-
-    for name, (html, err) in pages.items():
-        if err or not html:
-            page_status[name] = {"ok": False, "url": PUBLIC_URLS[name], "error": err or "empty response"}
-            continue
-        page_status[name] = {"ok": True, "url": PUBLIC_URLS[name], "bytes": len(html)}
-        if name == "planes":
-            planes = extract_cards(html, "plan")
-        elif name == "packs":
-            packs = extract_cards(html, "pack")
-        elif name == "prepago":
-            prepago_promos = extract_cards(html, "prepago_promo")
-        elif name == "terminos_prepago":
-            tariffs = extract_prepago_tariffs(html)
+            scraped = scrape_without_browser()
 
     catalog = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "updatedAt": now_iso,
-        "engine": "playwright-chromium" if used_browser else "urllib-bs4",
+        "engine": scraped["engine"],
         "sources": PUBLIC_URLS,
         "counts": {
-            "planes": len(planes),
-            "packs": len(packs),
-            "prepagoPromos": len(prepago_promos),
-            "tariffs": len(tariffs),
+            "planes": len(scraped["planes"]),
+            "packs": len(scraped["packs"]),
+            "prepagoPromos": len(scraped["prepagoPromos"]),
+            "tariffs": len(scraped["tariffs"]),
         },
-        "planes": planes,
-        "packs": packs,
-        "prepagoPromos": prepago_promos,
-        "tariffs": tariffs,
+        "planes": scraped["planes"],
+        "packs": scraped["packs"],
+        "prepagoPromos": scraped["prepagoPromos"],
+        "tariffs": scraped["tariffs"],
     }
 
     status = {
         "updatedAt": now_iso,
-        "engine": catalog["engine"],
+        "engine": scraped["engine"],
         "rulesConfig": rules_check,
-        "pages": page_status,
+        "pages": scraped["pages"],
         "counts": catalog["counts"],
     }
 
