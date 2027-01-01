@@ -158,4 +158,20 @@ class ClaroParsingTest {
         assertTrue(ranked[0].apps.contains("Spotify"))
         assertEquals(1200.0, ranked[0].pricePerGb!!, 0.01)
     }
+
+    @Test
+    fun upgradeClaroHttps_upgradesHttpClaroUrlsOnly() {
+        assertEquals(
+            "https://simple.claro.com.ar/inicio/login/external-auth?x=1",
+            ClaroApiClient.upgradeClaroHttps("http://simple.claro.com.ar/inicio/login/external-auth?x=1")
+        )
+        assertEquals(
+            "https://simple.claro.com.ar/inicio/",
+            ClaroApiClient.upgradeClaroHttps("https://simple.claro.com.ar/inicio/")
+        )
+        assertEquals(
+            "http://example.com/test",
+            ClaroApiClient.upgradeClaroHttps("http://example.com/test")
+        )
+    }
 }

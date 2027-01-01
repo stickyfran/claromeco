@@ -395,7 +395,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             } else null
 
             if (!ssoUrl.isNullOrBlank() && ssoUrl.startsWith("http")) {
-                return@withContext ssoUrl
+                return@withContext upgradeClaroHttps(ssoUrl)
             }
         } catch (_: Exception) {
         }
@@ -427,8 +427,9 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             } else null
 
             if (!ssoUrl.isNullOrBlank() && ssoUrl.startsWith("http")) {
+                val safeSsoUrl = upgradeClaroHttps(ssoUrl)
                 val req = Request.Builder()
-                    .url(ssoUrl)
+                    .url(safeSsoUrl)
                     .header(
                         "User-Agent",
                         "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
@@ -793,6 +794,16 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         const val RECHARGE_URL = "https://simple.claro.com.ar/inicio/fe/recharge-amounts-view?skipLineSelectionPage=false&sessionOrigin=mimoPdc"
         fun buyPackUrl(packId: String) =
             "https://simple.claro.com.ar/inicio/compra-pack?packId=$packId&sessionOrigin=mimoPdc"
+
+        fun upgradeClaroHttps(url: String): String {
+            return if (url.startsWith("http://", ignoreCase = true) &&
+                url.contains("claro.com.ar", ignoreCase = true)
+            ) {
+                "https://" + url.substring(7)
+            } else {
+                url
+            }
+        }
 
         /**
          * Parses Argentine/US currency strings such as "$12.500,50", "$ 9.000", or "12500.5".

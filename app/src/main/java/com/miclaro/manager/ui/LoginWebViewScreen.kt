@@ -222,6 +222,11 @@ fun LoginWebViewScreen(
                                     request: WebResourceRequest?
                                 ): Boolean {
                                     isLoading = true
+                                    val reqUrl = request?.url?.toString()
+                                    if (reqUrl != null && reqUrl.startsWith("http://") && reqUrl.contains("claro.com.ar", ignoreCase = true)) {
+                                        view?.loadUrl(ClaroApiClient.upgradeClaroHttps(reqUrl))
+                                        return true
+                                    }
                                     return false
                                 }
 
@@ -260,7 +265,7 @@ fun LoginWebViewScreen(
                                     }
                                 }
                             }
-                            loadUrl(initialUrl)
+                            loadUrl(ClaroApiClient.upgradeClaroHttps(initialUrl))
                         }
                     }
                 )

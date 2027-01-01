@@ -107,8 +107,7 @@ fun PublicCatalogSheet(
                                         )
                                         val priceLine = listOfNotNull(
                                             plan.price,
-                                            plan.data,
-                                            plan.priceWithoutTax?.let { "s/imp: $it" }
+                                            plan.data
                                         ).joinToString(" • ")
                                         if (priceLine.isNotBlank()) {
                                             Text(
@@ -182,8 +181,7 @@ fun PublicCatalogSheet(
                                         )
                                         val meta = listOfNotNull(
                                             pack.price,
-                                            pack.discount,
-                                            pack.priceWithoutTax?.let { "s/imp: $it" }
+                                            pack.discount
                                         ).joinToString(" • ")
                                         if (meta.isNotBlank()) {
                                             Text(

@@ -356,13 +356,6 @@ private fun PackItemCard(
                             fontWeight = FontWeight.Medium
                         )
                     }
-                    if (!pack.priceWithoutTax.isNullOrBlank()) {
-                        Text(
-                            text = "Sin imp.: ${pack.priceWithoutTax}",
-                            style = MaterialTheme.typography.labelSmall.merge(TextStyle(fontFeatureSettings = "tnum")),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                        )
-                    }
                 }
 
                 Button(
