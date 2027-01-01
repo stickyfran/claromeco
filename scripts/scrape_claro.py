@@ -96,21 +96,103 @@ def validate_rules_config(path: Path) -> dict[str, Any]:
     }
 
 
+APP_ICON_PATTERNS = [
+    ("WhatsApp", re.compile(r"whatsapp|\bwsp\b|\bwa\b", re.IGNORECASE)),
+    ("Instagram", re.compile(r"instagram|\big\b", re.IGNORECASE)),
+    ("TikTok", re.compile(r"tik\s*tok", re.IGNORECASE)),
+    ("Facebook", re.compile(r"facebook|\bfb\b", re.IGNORECASE)),
+    ("X / Twitter", re.compile(r"twitter|icono[\s_-]*x\b|\blogo[\s_-]*x\b", re.IGNORECASE)),
+    ("Spotify", re.compile(r"spotify", re.IGNORECASE)),
+    ("YouTube", re.compile(r"youtube", re.IGNORECASE)),
+    ("Prime Video", re.compile(r"prime\s*video", re.IGNORECASE)),
+    ("Disney+", re.compile(r"disney", re.IGNORECASE)),
+    ("Claro Video", re.compile(r"claro\s*video", re.IGNORECASE)),
+    ("Claro Música", re.compile(r"claro\s*m[uú]sica", re.IGNORECASE)),
+    ("Free Fire", re.compile(r"free\s*fire", re.IGNORECASE)),
+    ("Redes sociales", re.compile(r"redes\s*sociales|\brrss\b", re.IGNORECASE)),
+    ("Roaming", re.compile(r"roaming|planeta", re.IGNORECASE)),
+    ("Noches Libres", re.compile(r"noches?\s*libres?", re.IGNORECASE)),
+]
+
+EXTRA_DATA_RE = re.compile(
+    r"(\+?\s*\d+(?:[.,]\d+)?\s*(?:GB|GIGAS?|MB|MEGAS?)\s*(?:para|de|exclusiv\w*|extra\w*|gratis|en)\s*[A-Za-zÁÉÍÓÚáéíóúñÑ0-9 ,+/]+)",
+    re.IGNORECASE,
+)
+
+PURE_PRICE_NUM_RE = re.compile(r"^\$?\s*[\d\.]+(?:,\d+)?$")
+
+
 def clean_text(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\s+", " ", text.replace("\u200b", "").replace("\xa0", " ")).strip()
 
 
 def extract_lines(el: Any) -> list[str]:
     lines: list[str] = []
+    skip_exact = {
+        "lo quiero",
+        "ver más",
+        "ver mas",
+        "ver más arrow icon",
+        "incluye:",
+        "incluye",
+        "tenés:",
+        "tenes:",
+        "/mes",
+        "mes",
+        "pospago",
+        "prepago",
+        "términos y condiciones",
+        "terminos y condiciones",
+    }
     for raw in el.get_text("\n", strip=True).splitlines():
         line = clean_text(raw)
         if not line:
             continue
-        if line.lower() in {"lo quiero", "ver más", "ver mas", "ver más arrow icon", "incluye:", "tenés:"}:
+        if line.lower() in skip_exact:
             continue
         if line not in lines:
             lines.append(line)
     return lines
+
+
+def extract_icon_metadata(card: Any) -> tuple[list[str], list[str], list[str]]:
+    """Return (detected_apps, raw_image_alts, extra_data_from_attrs) from images/SVGs inside a card."""
+    detected_apps: list[str] = []
+    raw_alts: list[str] = []
+    extra_data: list[str] = []
+
+    for el in card.select("img, svg, [aria-label]"):
+        candidates = [
+            clean_text(str(el.get("alt") or "")),
+            clean_text(str(el.get("title") or "")),
+            clean_text(str(el.get("aria-label") or "")),
+        ]
+        # For <img> tags, also inspect the filename (ignoring query strings) for clues like "tiktok.svg"
+        src = str(el.get("src") or "").split("?")[0]
+        filename = src.rsplit("/", 1)[-1] if src else ""
+
+        title_tag = el.find("title") if getattr(el, "name", None) == "svg" else None
+        if title_tag:
+            candidates.append(clean_text(title_tag.get_text(" ", strip=True)))
+
+        for label in candidates:
+            if not label:
+                continue
+            if label not in raw_alts and len(label) <= 100:
+                raw_alts.append(label)
+            for match in EXTRA_DATA_RE.findall(label):
+                cleaned_m = clean_text(match)
+                if cleaned_m and cleaned_m not in extra_data:
+                    extra_data.append(cleaned_m)
+
+        blob = " ".join(c for c in candidates if c) + (" " + filename if filename else "")
+        if not blob.strip():
+            continue
+        for app_name, pattern in APP_ICON_PATTERNS:
+            if pattern.search(blob) and app_name not in detected_apps:
+                detected_apps.append(app_name)
+
+    return detected_apps, raw_alts[:12], extra_data[:6]
 
 
 def count_cta_matches(el: Any) -> int:
@@ -194,15 +276,31 @@ def extract_cards_from_html(html: str, kind: str, segment: str) -> list[dict[str
             line
             for line in lines
             if not line.startswith("$")
+            and not PURE_PRICE_NUM_RE.match(line)
             and not line.lower().startswith("precio sin impuesto")
             and not line.lower().startswith("antes:")
+            and not (discount_match and line == discount_match.group(1))
             and "icono" not in line.lower()
             and "icon " not in line.lower()
             and "negro" not in line.lower()
-            and line.lower() not in {"pospago", "prepago"}
+            and line.lower() not in {"pospago", "prepago", "incluye", "incluye:"}
             and line not in title_parts
-            and len(line) <= 90
+            and len(line) <= 100
         ]
+
+        # Extract app logos / icons & extra-GB notes from <img>, <svg>, aria-label, title
+        icon_apps, image_alts, attr_extra_data = extract_icon_metadata(card)
+        text_extra_data = [
+            clean_text(m)
+            for m in EXTRA_DATA_RE.findall(full_text)
+            if clean_text(m)
+        ]
+        extra_data = list(dict.fromkeys(attr_extra_data + text_extra_data))[:6]
+
+        # Also detect apps mentioned directly in card text so icon_apps is complete
+        for app_name, pattern in APP_ICON_PATTERNS:
+            if pattern.search(full_text) and app_name not in icon_apps:
+                icon_apps.append(app_name)
 
         # Detect explicit segment from badge inside card if present
         detected_segment = segment
@@ -227,10 +325,13 @@ def extract_cards_from_html(html: str, kind: str, segment: str) -> list[dict[str
                 "priceWithoutTax": no_tax_match.group(1) if no_tax_match else None,
                 "originalPrice": before_match.group(1) if before_match else None,
                 "discount": discount_match.group(1) if discount_match else None,
-                "benefits": benefits[:8],
+                "benefits": benefits[:12],
+                "apps": icon_apps,
+                "extraData": extra_data,
+                "imageAlts": image_alts,
                 "isEpic": "épico" in lower or "epico" in lower,
                 "hasRoaming": "roaming" in lower,
-                "hasWhatsapp": "whatsapp" in lower,
+                "hasWhatsapp": "whatsapp" in lower or "WhatsApp" in icon_apps,
                 "summary": full_text[:320],
             }
         )
