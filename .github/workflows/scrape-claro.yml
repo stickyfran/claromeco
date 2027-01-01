@@ -1,0 +1,52 @@
+name: Scrape Claro Plans & Validate Rules
+
+on:
+  schedule:
+    # Daily at 09:00 UTC (06:00 ART)
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install scraper dependencies
+        run: |
+          pip install --upgrade pip
+          pip install beautifulsoup4 playwright
+          playwright install --with-deps chromium
+
+      - name: Scrape Claro public plans/packs and validate rules config
+        run: python scripts/scrape_claro.py
+
+      - name: Upload catalog snapshot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: claro-public-catalog
+          path: |
+            data/claro_public_catalog.json
+            data/scrape_status.json
+
+      - name: Commit updated catalog if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/claro_public_catalog.json data/scrape_status.json
+          # Only commit if catalog content changed (ignore timestamp-only diff)
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(data): update scraped Claro public catalog"
+          git push

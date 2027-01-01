@@ -319,6 +319,18 @@ class SessionManager(context: Context) {
         prefs.edit().putInt(KEY_CATALOG_VERSION, v).apply()
     }
 
+    fun getRemoteRulesJson(): String? = prefs.getString(KEY_REMOTE_RULES_JSON, null)
+
+    fun saveRemoteRulesJson(json: String) {
+        prefs.edit().putString(KEY_REMOTE_RULES_JSON, json).apply()
+    }
+
+    fun getLastRulesSyncMs(): Long = prefs.getLong(KEY_REMOTE_RULES_SYNC_MS, 0L)
+
+    fun setLastRulesSyncMs(ts: Long) {
+        prefs.edit().putLong(KEY_REMOTE_RULES_SYNC_MS, ts).apply()
+    }
+
     fun wasNotifiedToday(alertKey: String): Boolean {
         val today = LocalDate.now().toString()
         return prefs.getString("notif_$alertKey", null) == today
@@ -343,5 +355,7 @@ class SessionManager(context: Context) {
         private const val KEY_STRUCTURED_LINES = "structured_lines_cache"
         private const val KEY_CATALOG_SYNC_MS = "catalog_sync_ms"
         private const val KEY_CATALOG_VERSION = "catalog_version"
+        private const val KEY_REMOTE_RULES_JSON = "remote_rules_json"
+        private const val KEY_REMOTE_RULES_SYNC_MS = "remote_rules_sync_ms"
     }
 }

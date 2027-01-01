@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2027-01-01T00:00:00Z",
+  "mimoVersions": {
+    "marco": "3.0.0",
+    "myconsumption": "7.6.0",
+    "myplan": "2.25.1",
+    "factura": "8.7.0",
+    "simmanagement": "6.4.0",
+    "claims": "2.1.1"
+  },
+  "packCodeNames": {
+    "PACKS_VOICE_MIX_PLUS": "Llamadas Ilimitadas",
+    "PACKS_DATA_DAILY": "Internet por día",
+    "PACKS_DATA_ADD_BENEFITS_NIGHT": "Noches Libres"
+  },
+  "catalog": {
+    "homeLinksSelector": "#home-links",
+    "gprsAttr": "data-gprs-packs",
+    "smsAttr": "data-sms-packs",
+    "packCardIdPrefix": "pack",
+    "epicKeywords": [
+      "ÉPICO",
+      "EPICO"
+    ],
+    "roamingKeywords": [
+      "Roaming incluido",
+      "Roaming"
+    ],
+    "benefitAltRegex": "(exclusiv|redes|música|musica|video|whatsapp|gratis)"
+  }
+}

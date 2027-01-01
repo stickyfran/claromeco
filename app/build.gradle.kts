@@ -70,9 +70,10 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Networking & JSON
+    // Networking & JSON & HTML parsing
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jsoup:jsoup:1.18.3")
 
     // Secure cookie storage & background sync
     implementation("androidx.security:security-crypto:1.1.0-alpha06")

@@ -12,6 +12,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -46,6 +48,8 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
 
     private val callLog = mutableListOf<String>()
     private val mimoSessionId = java.util.UUID.randomUUID().toString()
+    private val rulesManager = ClaroRulesManager(sessionManager)
+    private var rules: ClaroRules = ClaroRules.DEFAULT
 
     private fun newRequest(url: String, extraHeaders: Map<String, String> = emptyMap()): Request.Builder {
         val cookies = sessionManager.getCookies()
@@ -102,6 +106,10 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
 
     suspend fun fetchLinesAndConsumptions(forceCatalog: Boolean = false): List<ClaroLine> = withContext(Dispatchers.IO) {
         callLog.clear()
+        rules = rulesManager.getRules(forceRefresh = forceCatalog)
+        val marcoVersion = rules.mimoVersion("marco")
+        val consumptionVersion = rules.mimoVersion("myconsumption")
+
         val now = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         val cachedByLine = sessionManager.getCachedLines().associateBy { it.lineNumber }
         val catalogExpired = (System.currentTimeMillis() - sessionManager.getLastCatalogSyncMs()) > 6 * 60 * 60 * 1000L
@@ -111,7 +119,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         // 1. Validate session against /marco/back/usuario/detalle
         val detalleJson = getJson(
             "$BASE_URL/marco/back/usuario/detalle",
-            mapOf("x-mimo-version" to "3.0.0")
+            mapOf("x-mimo-version" to marcoVersion)
         ) ?: return@withContext emptyList()
 
         val root = JSONObject(detalleJson)
@@ -131,12 +139,12 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             val doubleEncoded = URLEncoder.encode(URLEncoder.encode(b64, "UTF-8"), "UTF-8")
             getJson(
                 "$BASE_URL/marco/back/perfil?billNumber=$doubleEncoded",
-                mapOf("x-mimo-version" to "3.0.0")
+                mapOf("x-mimo-version" to marcoVersion)
             )
 
             val consumptionHeaders = mapOf(
                 "x-mimo-producto" to billNumber,
-                "x-mimo-version" to "7.6.0"
+                "x-mimo-version" to consumptionVersion
             )
 
             // 2. Real balance & expiration
@@ -334,7 +342,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                 "$BASE_URL/marco/back/producto/datosChat",
                 mapOf(
                     "x-mimo-producto" to billNumber,
-                    "x-mimo-version" to "3.0.0"
+                    "x-mimo-version" to rulesManager.getRules().mimoVersion("marco")
                 )
             )
                 .post(payload.toRequestBody("application/json".toMediaType()))
@@ -384,7 +392,8 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
     private fun fetchAvailablePacksAndRecharges(billNumber: String): Pair<List<AvailablePack>, List<RechargeOffer>> {
         val packMap = linkedMapOf<String, AvailablePack>()
         val rechargeOffers = mutableListOf<RechargeOffer>()
-        var ssoHtml = ""
+        var ssoDoc: Document? = null
+        val catalogRules = rules.catalog
 
         // Try SSO handoff to simple.claro.com.ar to get full SSR catalog (data-gprs-packs / data-sms-packs)
         try {
@@ -413,12 +422,16 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
                     .build()
                 simpleClient.newCall(req).execute().use { resp ->
                     if (resp.isSuccessful) {
-                        ssoHtml = resp.body?.string().orEmpty()
-                        parseSimpleCatalogAttr(ssoHtml, "data-gprs-packs", "INTERNET").forEach {
-                            mergePack(packMap, it)
-                        }
-                        parseSimpleCatalogAttr(ssoHtml, "data-sms-packs", "SMS").forEach {
-                            mergePack(packMap, it)
+                        val ssoHtml = resp.body?.string().orEmpty()
+                        if (ssoHtml.isNotBlank()) {
+                            val doc = Jsoup.parse(ssoHtml)
+                            ssoDoc = doc
+                            parseSimpleCatalogAttr(doc, catalogRules.gprsAttr, "INTERNET").forEach {
+                                mergePack(packMap, it)
+                            }
+                            parseSimpleCatalogAttr(doc, catalogRules.smsAttr, "SMS").forEach {
+                                mergePack(packMap, it)
+                            }
                         }
                     }
                 }
@@ -482,10 +495,11 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         }
 
         // Enrich every pack from SSR HTML cards (ÉPICO!, Roaming incluido, alt="5GB exclusivos")
-        if (ssoHtml.isNotBlank()) {
+        val doc = ssoDoc
+        if (doc != null) {
             packMap.keys.toList().forEach { id ->
                 val cur = packMap[id] ?: return@forEach
-                packMap[id] = enrichPackFromHtml(cur, ssoHtml)
+                packMap[id] = enrichPackFromHtml(cur, doc, catalogRules)
             }
         }
 
@@ -516,28 +530,37 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         )
     }
 
-    private fun enrichPackFromHtml(pack: AvailablePack, html: String): AvailablePack {
-        val marker = "id=\"pack${pack.packId}\""
-        val idx = html.indexOf(marker)
-        if (idx < 0) return pack
-        val endIdx = (idx + 4500).coerceAtMost(html.length)
-        val snippet = html.substring(idx, endIdx)
-            .substringBefore("data-package-id=\"", missingDelimiterValue = html.substring(idx, endIdx))
-        val fullSnippet = html.substring(idx, (idx + 4500).coerceAtMost(html.length))
-            .let { s ->
-                val nextPack = s.indexOf("id=\"pack", startIndex = marker.length)
-                if (nextPack > 0) s.substring(0, nextPack) else s
-            }
+    private fun enrichPackFromHtml(pack: AvailablePack, doc: Document, catalogRules: CatalogRules): AvailablePack {
+        val card = doc.getElementById("${catalogRules.packCardIdPrefix}${pack.packId}")
+            ?: doc.selectFirst("[data-package-id=\"${pack.packId}\"]")
+            ?: return pack
 
-        val isEpic = pack.isEpic || fullSnippet.contains("ÉPICO", ignoreCase = true)
-        val hasRoaming = pack.hasRoaming || fullSnippet.contains("Roaming incluido", ignoreCase = true)
+        // Include the card's text and direct alt/title attributes for badges that may be icon-only.
+        val cardText = card.text()
+        val isEpic = pack.isEpic || catalogRules.epicKeywords.any { kw ->
+            cardText.contains(kw, ignoreCase = true)
+        }
+        val hasRoaming = pack.hasRoaming || catalogRules.roamingKeywords.any { kw ->
+            cardText.contains(kw, ignoreCase = true)
+        }
+
         val extras = mutableListOf<String>()
         pack.extraDetails?.split(" • ")?.forEach { if (it.isNotBlank()) extras.add(it.trim()) }
 
-        val altRegex = Regex("""alt="([^"]*(?:exclusiv|redes|música|video|whatsapp|gratis)[^"]*)"""", RegexOption.IGNORE_CASE)
-        altRegex.findAll(fullSnippet).forEach { m ->
-            val label = m.groupValues[1].trim()
-            if (label.isNotBlank()) extras.add(label)
+        val benefitRegex = runCatching {
+            Regex(catalogRules.benefitAltRegex, RegexOption.IGNORE_CASE)
+        }.getOrElse {
+            Regex("""(exclusiv|redes|música|musica|video|whatsapp|gratis)""", RegexOption.IGNORE_CASE)
+        }
+
+        card.select("img[alt], [aria-label], [title]").forEach { el ->
+            val label = sequenceOf(el.attr("alt"), el.attr("aria-label"), el.attr("title"))
+                .map { it.trim() }
+                .firstOrNull { it.isNotBlank() }
+                ?: return@forEach
+            if (benefitRegex.containsMatchIn(label)) {
+                extras.add(label)
+            }
         }
 
         return pack.copy(
@@ -547,15 +570,15 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         )
     }
 
-    private fun parseSimpleCatalogAttr(html: String, attrName: String, family: String): List<AvailablePack> {
-        val regex = Regex("""$attrName="([^"]+)"""")
-        val match = regex.find(html) ?: return emptyList()
-        val decoded = match.groupValues[1]
-            .replace("&quot;", "\"")
-            .replace("&amp;", "&")
-            .replace("&#39;", "'")
+    private fun parseSimpleCatalogAttr(doc: Document, attrName: String, family: String): List<AvailablePack> {
+        val container = doc.selectFirst(rules.catalog.homeLinksSelector)
+            ?: doc.selectFirst("[$attrName]")
+            ?: return emptyList()
+        val raw = container.attr(attrName).trim()
+        if (raw.isBlank()) return emptyList()
         return try {
-            parsePacksArrayJson(JSONArray(decoded), family)
+            // Jsoup automatically unescapes HTML entities when reading element attributes.
+            parsePacksArrayJson(JSONArray(raw), family)
         } catch (_: Exception) {
             emptyList()
         }
@@ -633,12 +656,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             val additional = pkg.optJSONObject("additionalInfo")
             val rawTitle = additional?.optString("description")?.takeIf { it.isNotBlank() && it != "null" }
                 ?: pkg.optString("title", "Pack")
-            val title = when (rawTitle) {
-                "PACKS_VOICE_MIX_PLUS" -> "Llamadas Ilimitadas"
-                "PACKS_DATA_DAILY" -> "Internet por día"
-                "PACKS_DATA_ADD_BENEFITS_NIGHT" -> "Noches Libres"
-                else -> rawTitle
-            }
+            val title = rules.resolvePackName(rawTitle)
             val pct = pkg.optString("availablePercentage", "0").toFloatOrNull()?.div(100f)?.coerceIn(0f, 1f) ?: 0f
             val avail = pkg.optString("available").takeIf { it.isNotBlank() && it != "null" }
             val availUnit = pkg.optString("availableUnit", "")
