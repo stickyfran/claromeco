@@ -7,6 +7,7 @@ import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
@@ -22,12 +23,15 @@ import com.miclaro.manager.data.AppUpdater
 import com.miclaro.manager.data.ClaroApiClient
 import com.miclaro.manager.data.ClaroLine
 import com.miclaro.manager.data.ClaroSyncWorker
+import com.miclaro.manager.data.PublicCatalogRepository
+import com.miclaro.manager.data.PublicCatalogSnapshot
 import com.miclaro.manager.data.SessionExpiredException
 import com.miclaro.manager.data.SessionManager
 import com.miclaro.manager.ui.DashboardScreen
 import com.miclaro.manager.ui.HiddenAutoReloginWebView
 import com.miclaro.manager.ui.LoginWebViewScreen
 import com.miclaro.manager.ui.PacksCatalogSheet
+import com.miclaro.manager.ui.PublicCatalogSheet
 import com.miclaro.manager.ui.RechargeCatalogSheet
 import kotlinx.coroutines.launch
 
@@ -39,6 +43,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -46,6 +51,7 @@ class MainActivity : ComponentActivity() {
 
         val sessionManager = SessionManager(applicationContext)
         val apiClient = ClaroApiClient(sessionManager)
+        val publicCatalogRepo = PublicCatalogRepository(sessionManager)
         ClaroSyncWorker.schedule(applicationContext)
 
         setContent {
@@ -58,17 +64,8 @@ class MainActivity : ComponentActivity() {
                 val view = LocalView.current
                 SideEffect {
                     val controller = WindowCompat.getInsetsController(window, view)
-                    if (isDarkMode) {
-                        window.statusBarColor = android.graphics.Color.parseColor("#0F1115")
-                        window.navigationBarColor = android.graphics.Color.parseColor("#0F1115")
-                        controller.isAppearanceLightStatusBars = false
-                        controller.isAppearanceLightNavigationBars = false
-                    } else {
-                        window.statusBarColor = android.graphics.Color.parseColor("#F5F6F8")
-                        window.navigationBarColor = android.graphics.Color.parseColor("#F5F6F8")
-                        controller.isAppearanceLightStatusBars = true
-                        controller.isAppearanceLightNavigationBars = true
-                    }
+                    controller.isAppearanceLightStatusBars = !isDarkMode
+                    controller.isAppearanceLightNavigationBars = !isDarkMode
                 }
                 var lineOrder by remember { mutableStateOf(sessionManager.getLineOrder()) }
                 var primaryPhoneLine by remember { mutableStateOf(sessionManager.getPrimaryPhoneLine()) }
@@ -77,18 +74,37 @@ class MainActivity : ComponentActivity() {
                 var errorMessage by remember { mutableStateOf<String?>(null) }
                 var packsTarget by remember { mutableStateOf<ClaroLine?>(null) }
                 var rechargeTarget by remember { mutableStateOf<ClaroLine?>(null) }
+                var showPublicCatalog by remember { mutableStateOf(false) }
+                var publicCatalogSnapshot by remember { mutableStateOf<PublicCatalogSnapshot?>(null) }
+                var isLoadingPublicCatalog by remember { mutableStateOf(false) }
                 var showQuickWebView by remember { mutableStateOf(false) }
                 var quickWebViewUrl by remember { mutableStateOf(ClaroApiClient.HOME_URL) }
                 var updateStatus by remember { mutableStateOf<String?>(null) }
                 var isCheckingUpdate by remember { mutableStateOf(false) }
                 val currentVersion = remember { AppUpdater.getCurrentVersionName(applicationContext) }
+                val diagnosticText = remember(lines, isRefreshing, errorMessage) {
+                    apiClient.getDiagnosticSummary()
+                }
 
-                fun refreshLines() {
+                fun openPublicCatalog() {
+                    showPublicCatalog = true
+                    scope.launch {
+                        isLoadingPublicCatalog = true
+                        publicCatalogSnapshot = publicCatalogRepo.loadCatalog(forceRefresh = false)
+                        isLoadingPublicCatalog = false
+                    }
+                }
+
+                fun refreshLines(forceCatalog: Boolean = false) {
                     scope.launch {
                         isRefreshing = true
                         errorMessage = null
                         try {
-                            lines = apiClient.fetchLinesAndConsumptions(forceCatalog = false)
+                            val updated = apiClient.fetchLinesAndConsumptions(forceCatalog = forceCatalog)
+                            lines = updated
+                            packsTarget?.let { cur ->
+                                packsTarget = updated.firstOrNull { it.lineNumber == cur.lineNumber }
+                            }
                             needsRelogin = false
                         } catch (_: SessionExpiredException) {
                             if (sessionManager.hasCredentials() && autoReloginAttempt == 0) {
@@ -145,7 +161,7 @@ class MainActivity : ComponentActivity() {
                         updateStatus = updateStatus,
                         isCheckingUpdate = isCheckingUpdate,
                         errorMessage = errorMessage,
-                        diagnosticText = apiClient.getDiagnosticSummary(),
+                        diagnosticText = diagnosticText,
                         onToggleDarkMode = {
                             val next = !isDarkMode
                             isDarkMode = next
@@ -265,6 +281,12 @@ class MainActivity : ComponentActivity() {
 
                         PacksCatalogSheet(
                             line = target,
+                            isRefreshingCatalog = isRefreshing,
+                            onRefreshCatalog = { refreshLines(forceCatalog = true) },
+                            onOpenPublicCatalog = {
+                                packsTarget = null
+                                openPublicCatalog()
+                            },
                             onDismiss = { packsTarget = null },
                             onBuyPack = { pack ->
                                 if (pack.canBuyWithCredit) {
@@ -295,12 +317,32 @@ class MainActivity : ComponentActivity() {
                         )
 
                         confirmPack?.let { pack ->
+                            val currentBalanceVal = ClaroApiClient.parseCurrencyAmount(target.balance)
+                            val packPriceVal = if (pack.priceAmount > 0.0) {
+                                pack.priceAmount
+                            } else {
+                                ClaroApiClient.parseCurrencyAmount(pack.priceText) ?: 0.0
+                            }
+                            val hasEnoughBalance = currentBalanceVal == null || packPriceVal <= 0.0 || currentBalanceVal >= packPriceVal
+                            val estimatedRemaining = if (currentBalanceVal != null && packPriceVal > 0.0) {
+                                currentBalanceVal - packPriceVal
+                            } else null
+
                             androidx.compose.material3.AlertDialog(
                                 onDismissRequest = { if (!isBuyingPack) confirmPack = null },
                                 title = { androidx.compose.material3.Text("Confirmar compra con saldo") },
                                 text = {
                                     androidx.compose.material3.Text(
-                                        "¿Confirmás comprar '${pack.description}' por ${pack.priceText} usando el saldo de ${target.alias} (${target.lineNumber})?"
+                                        buildString {
+                                            append("¿Confirmás comprar '${pack.description}' por ${pack.priceText} usando el saldo de ${target.alias} (${target.lineNumber})?")
+                                            if (estimatedRemaining != null) {
+                                                append("\n\nSaldo actual: ${target.balance}")
+                                                append("\nSaldo estimado luego: $${String.format(java.util.Locale.getDefault(), "%.2f", estimatedRemaining)}")
+                                            }
+                                            if (!hasEnoughBalance) {
+                                                append("\n\n⚠️ El saldo actual no alcanza para este pack.")
+                                            }
+                                        }
                                     )
                                 },
                                 dismissButton = {
@@ -313,7 +355,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 confirmButton = {
                                     androidx.compose.material3.Button(
-                                        enabled = !isBuyingPack,
+                                        enabled = !isBuyingPack && hasEnoughBalance,
                                         onClick = {
                                             scope.launch {
                                                 isBuyingPack = true
@@ -334,11 +376,25 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     ) {
-                                        androidx.compose.material3.Text(if (isBuyingPack) "Comprando..." else "Confirmar")
+                                        androidx.compose.material3.Text(
+                                            when {
+                                                isBuyingPack -> "Comprando..."
+                                                !hasEnoughBalance -> "Saldo insuficiente"
+                                                else -> "Confirmar"
+                                            }
+                                        )
                                     }
                                 }
                             )
                         }
+                    }
+
+                    if (showPublicCatalog) {
+                        PublicCatalogSheet(
+                            snapshot = publicCatalogSnapshot,
+                            isLoading = isLoadingPublicCatalog,
+                            onDismiss = { showPublicCatalog = false }
+                        )
                     }
 
                     rechargeTarget?.let { target ->

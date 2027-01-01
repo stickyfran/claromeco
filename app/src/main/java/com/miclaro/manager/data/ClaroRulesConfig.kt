@@ -6,6 +6,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
+data class AppIconPattern(
+    val name: String,
+    val regex: String
+)
+
 data class CatalogRules(
     val homeLinksSelector: String = "#home-links",
     val gprsAttr: String = "data-gprs-packs",
@@ -17,9 +22,10 @@ data class CatalogRules(
 )
 
 data class ClaroRules(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val mimoVersions: Map<String, String> = DEFAULT_MIMO_VERSIONS,
     val packCodeNames: Map<String, String> = DEFAULT_PACK_CODE_NAMES,
+    val appIconPatterns: List<AppIconPattern> = DEFAULT_APP_ICON_PATTERNS,
     val catalog: CatalogRules = CatalogRules()
 ) {
     fun mimoVersion(service: String): String =
@@ -27,6 +33,20 @@ data class ClaroRules(
 
     fun resolvePackName(rawTitle: String): String =
         packCodeNames[rawTitle] ?: DEFAULT_PACK_CODE_NAMES[rawTitle] ?: rawTitle
+
+    fun detectAppNames(blob: String): List<String> {
+        if (blob.isBlank()) return emptyList()
+        val found = mutableListOf<String>()
+        appIconPatterns.forEach { pattern ->
+            val matched = runCatching {
+                Regex(pattern.regex, RegexOption.IGNORE_CASE).containsMatchIn(blob)
+            }.getOrDefault(false)
+            if (matched && pattern.name !in found) {
+                found.add(pattern.name)
+            }
+        }
+        return found
+    }
 
     companion object {
         val DEFAULT_MIMO_VERSIONS = mapOf(
@@ -42,6 +62,24 @@ data class ClaroRules(
             "PACKS_VOICE_MIX_PLUS" to "Llamadas Ilimitadas",
             "PACKS_DATA_DAILY" to "Internet por día",
             "PACKS_DATA_ADD_BENEFITS_NIGHT" to "Noches Libres"
+        )
+
+        val DEFAULT_APP_ICON_PATTERNS = listOf(
+            AppIconPattern("WhatsApp", """whatsapp|\bwsp\b|\bwa\b"""),
+            AppIconPattern("Instagram", """instagram|\big\b"""),
+            AppIconPattern("TikTok", """tik\s*tok"""),
+            AppIconPattern("Facebook", """facebook|\bfb\b"""),
+            AppIconPattern("X / Twitter", """twitter|icono[\s_-]*x\b|\blogo[\s_-]*x\b"""),
+            AppIconPattern("Spotify", """spotify"""),
+            AppIconPattern("YouTube", """youtube"""),
+            AppIconPattern("Prime Video", """prime\s*video"""),
+            AppIconPattern("Disney+", """disney"""),
+            AppIconPattern("Claro Video", """claro\s*video"""),
+            AppIconPattern("Claro Música", """claro\s*m[uú]sica"""),
+            AppIconPattern("Free Fire", """free[\s_-]*fire"""),
+            AppIconPattern("Redes sociales", """redes\s*sociales|\brrss\b"""),
+            AppIconPattern("Roaming", """roaming|planeta"""),
+            AppIconPattern("Noches Libres", """noches?\s*libres?""")
         )
 
         val DEFAULT = ClaroRules()
@@ -60,6 +98,22 @@ data class ClaroRules(
             codeNamesObj?.keys()?.forEach { key ->
                 val value = codeNamesObj.optString(key).trim()
                 if (value.isNotEmpty() && value != "null") codeNames[key] = value
+            }
+
+            val appPatternsArr = root.optJSONArray("appIconPatterns")
+            val appPatterns = if (appPatternsArr != null) {
+                val parsed = mutableListOf<AppIconPattern>()
+                for (i in 0 until appPatternsArr.length()) {
+                    val obj = appPatternsArr.optJSONObject(i) ?: continue
+                    val name = obj.optString("name").trim()
+                    val regex = obj.optString("regex").trim()
+                    if (name.isNotEmpty() && regex.isNotEmpty() && isValidRegex(regex)) {
+                        parsed.add(AppIconPattern(name, regex))
+                    }
+                }
+                parsed.ifEmpty { DEFAULT_APP_ICON_PATTERNS }
+            } else {
+                DEFAULT_APP_ICON_PATTERNS
             }
 
             val catObj = root.optJSONObject("catalog")
@@ -87,9 +141,10 @@ data class ClaroRules(
             }
 
             return ClaroRules(
-                schemaVersion = root.optInt("schemaVersion", 1),
+                schemaVersion = root.optInt("schemaVersion", 2),
                 mimoVersions = versions,
                 packCodeNames = codeNames,
+                appIconPatterns = appPatterns,
                 catalog = catalog
             )
         }

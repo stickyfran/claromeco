@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 1,
-  "updatedAt": "2027-01-01T00:00:00Z",
+  "schemaVersion": 2,
+  "updatedAt": "2027-01-01T18:30:00Z",
   "mimoVersions": {
     "marco": "3.0.0",
     "myconsumption": "7.6.0",
@@ -14,6 +14,23 @@
     "PACKS_DATA_DAILY": "Internet por día",
     "PACKS_DATA_ADD_BENEFITS_NIGHT": "Noches Libres"
   },
+  "appIconPatterns": [
+    { "name": "WhatsApp", "regex": "whatsapp|\\bwsp\\b|\\bwa\\b" },
+    { "name": "Instagram", "regex": "instagram|\\big\\b" },
+    { "name": "TikTok", "regex": "tik\\s*tok" },
+    { "name": "Facebook", "regex": "facebook|\\bfb\\b" },
+    { "name": "X / Twitter", "regex": "twitter|icono[\\s_-]*x\\b|\\blogo[\\s_-]*x\\b" },
+    { "name": "Spotify", "regex": "spotify" },
+    { "name": "YouTube", "regex": "youtube" },
+    { "name": "Prime Video", "regex": "prime\\s*video" },
+    { "name": "Disney+", "regex": "disney" },
+    { "name": "Claro Video", "regex": "claro\\s*video" },
+    { "name": "Claro Música", "regex": "claro\\s*m[uú]sica" },
+    { "name": "Free Fire", "regex": "free[\\s_-]*fire" },
+    { "name": "Redes sociales", "regex": "redes\\s*sociales|\\brrss\\b" },
+    { "name": "Roaming", "regex": "roaming|planeta" },
+    { "name": "Noches Libres", "regex": "noches?\\s*libres?" }
+  ],
   "catalog": {
     "homeLinksSelector": "#home-links",
     "gprsAttr": "data-gprs-packs",

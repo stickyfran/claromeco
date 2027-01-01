@@ -31,7 +31,7 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         .followRedirects(false)
         .build()
 
-    private val simpleCookies = mutableMapOf<String, List<Cookie>>()
+    private val simpleCookies = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.ConcurrentHashMap<String, Cookie>>()
 
     private val simpleClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -39,14 +39,27 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         .followRedirects(true)
         .cookieJar(object : CookieJar {
             override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                simpleCookies[url.host] = cookies
+                val hostMap = simpleCookies.getOrPut(url.host) { java.util.concurrent.ConcurrentHashMap() }
+                val now = System.currentTimeMillis()
+                cookies.forEach { cookie ->
+                    if (cookie.expiresAt < now) {
+                        hostMap.remove(cookie.name)
+                    } else {
+                        hostMap[cookie.name] = cookie
+                    }
+                }
             }
-            override fun loadForRequest(url: HttpUrl): List<Cookie> =
-                simpleCookies[url.host].orEmpty()
+
+            override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                val now = System.currentTimeMillis()
+                return simpleCookies[url.host]?.values
+                    ?.filter { it.expiresAt >= now }
+                    .orEmpty()
+            }
         })
         .build()
 
-    private val callLog = mutableListOf<String>()
+    private val callLog: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
     private val mimoSessionId = java.util.UUID.randomUUID().toString()
     private val rulesManager = ClaroRulesManager(sessionManager)
     private var rules: ClaroRules = ClaroRules.DEFAULT
@@ -563,20 +576,8 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
             if (matched != null) {
                 extras.add(matched)
             } else {
-                val blob = (attrs + filename).joinToString(" ").lowercase()
-                val detected = listOf(
-                    "whatsapp" to "WhatsApp",
-                    "instagram" to "Instagram",
-                    "tiktok" to "TikTok",
-                    "spotify" to "Spotify",
-                    "youtube" to "YouTube",
-                    "facebook" to "Facebook",
-                    "freefire" to "Free Fire",
-                    "free-fire" to "Free Fire",
-                    "redes" to "Redes sociales",
-                    "rrss" to "Redes sociales"
-                ).firstOrNull { (token, _) -> blob.contains(token) }?.second
-                if (detected != null) extras.add(detected)
+                val blob = (attrs + filename).joinToString(" ")
+                extras.addAll(rules.detectAppNames(blob))
             }
         }
 
@@ -744,10 +745,11 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
 
     fun getDiagnosticSummary(): String {
         val payloads = sessionManager.getCapturedPayloads()
+        val logSnapshot = synchronized(callLog) { callLog.toList() }
         return buildString {
             appendLine("Cookies: ${if (sessionManager.hasSession()) "OK" else "Faltan"}")
-            appendLine("Últimas llamadas (${callLog.size}):")
-            callLog.take(25).forEach { appendLine(" - $it") }
+            appendLine("Últimas llamadas (${logSnapshot.size}):")
+            logSnapshot.take(25).forEach { appendLine(" - $it") }
             appendLine()
             appendLine("Payloads (${payloads.size}):")
             payloads.entries.take(6).forEach { (u, b) ->
@@ -764,5 +766,35 @@ class ClaroApiClient(private val sessionManager: SessionManager) {
         const val RECHARGE_URL = "https://simple.claro.com.ar/inicio/fe/recharge-amounts-view?skipLineSelectionPage=false&sessionOrigin=mimoPdc"
         fun buyPackUrl(packId: String) =
             "https://simple.claro.com.ar/inicio/compra-pack?packId=$packId&sessionOrigin=mimoPdc"
+
+        /**
+         * Parses Argentine/US currency strings such as "$12.500,50", "$ 9.000", or "12500.5".
+         */
+        fun parseCurrencyAmount(raw: String): Double? {
+            val cleaned = raw.replace(Regex("""[^\d.,]"""), "").trim()
+            if (cleaned.isEmpty()) return null
+            val normalized = when {
+                cleaned.contains(",") && cleaned.contains(".") -> {
+                    if (cleaned.lastIndexOf(",") > cleaned.lastIndexOf(".")) {
+                        cleaned.replace(".", "").replace(",", ".")
+                    } else {
+                        cleaned.replace(",", "")
+                    }
+                }
+                cleaned.contains(",") -> {
+                    val afterComma = cleaned.substringAfterLast(",")
+                    if (afterComma.length == 2) cleaned.replace(",", ".") else cleaned.replace(",", "")
+                }
+                else -> {
+                    val parts = cleaned.split(".")
+                    if (parts.size > 2 || (parts.size == 2 && parts[1].length == 3)) {
+                        cleaned.replace(".", "")
+                    } else {
+                        cleaned
+                    }
+                }
+            }
+            return normalized.toDoubleOrNull()
+        }
     }
 }

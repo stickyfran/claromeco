@@ -89,6 +89,15 @@ def validate_rules_config(path: Path) -> dict[str, Any]:
         except re.error as exc:
             errors.append(f"Invalid catalog.benefitAltRegex: {exc}")
 
+    for idx, entry in enumerate(data.get("appIconPatterns", [])):
+        if not isinstance(entry, dict) or not entry.get("name") or not entry.get("regex"):
+            errors.append(f"Invalid appIconPatterns[{idx}] entry")
+            continue
+        try:
+            re.compile(entry["regex"], re.IGNORECASE)
+        except re.error as exc:
+            errors.append(f"Invalid appIconPatterns[{idx}].regex: {exc}")
+
     return {
         "valid": len(errors) == 0,
         "schemaVersion": data.get("schemaVersion"),
@@ -96,7 +105,7 @@ def validate_rules_config(path: Path) -> dict[str, Any]:
     }
 
 
-APP_ICON_PATTERNS = [
+DEFAULT_APP_ICON_PATTERNS = [
     ("WhatsApp", re.compile(r"whatsapp|\bwsp\b|\bwa\b", re.IGNORECASE)),
     ("Instagram", re.compile(r"instagram|\big\b", re.IGNORECASE)),
     ("TikTok", re.compile(r"tik\s*tok", re.IGNORECASE)),
@@ -108,11 +117,31 @@ APP_ICON_PATTERNS = [
     ("Disney+", re.compile(r"disney", re.IGNORECASE)),
     ("Claro Video", re.compile(r"claro\s*video", re.IGNORECASE)),
     ("Claro Música", re.compile(r"claro\s*m[uú]sica", re.IGNORECASE)),
-    ("Free Fire", re.compile(r"free\s*fire", re.IGNORECASE)),
+    ("Free Fire", re.compile(r"free[\s_-]*fire", re.IGNORECASE)),
     ("Redes sociales", re.compile(r"redes\s*sociales|\brrss\b", re.IGNORECASE)),
     ("Roaming", re.compile(r"roaming|planeta", re.IGNORECASE)),
     ("Noches Libres", re.compile(r"noches?\s*libres?", re.IGNORECASE)),
 ]
+
+
+def load_app_icon_patterns(path: Path) -> list[tuple[str, re.Pattern[str]]]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        entries = data.get("appIconPatterns")
+        if not isinstance(entries, list) or not entries:
+            return DEFAULT_APP_ICON_PATTERNS
+        loaded: list[tuple[str, re.Pattern[str]]] = []
+        for entry in entries:
+            name = str(entry.get("name", "")).strip()
+            regex_str = str(entry.get("regex", "")).strip()
+            if name and regex_str:
+                loaded.append((name, re.compile(regex_str, re.IGNORECASE)))
+        return loaded or DEFAULT_APP_ICON_PATTERNS
+    except Exception:
+        return DEFAULT_APP_ICON_PATTERNS
+
+
+APP_ICON_PATTERNS = load_app_icon_patterns(CONFIG_PATH)
 
 EXTRA_DATA_RE = re.compile(
     r"(\+?\s*\d+(?:[.,]\d+)?\s*(?:GB|GIGAS?|MB|MEGAS?)\s*(?:para|de|exclusiv\w*|extra\w*|gratis|en)\s*[A-Za-zÁÉÍÓÚáéíóúñÑ0-9 ,+/]+)",
@@ -617,11 +646,22 @@ def main() -> int:
         except Exception:
             pass
 
+    critical_empty = (
+        scraped["engine"] == "playwright-chromium"
+        and (catalog["counts"]["planes"] == 0 or catalog["counts"]["packs"] == 0)
+    )
+    status["alert"] = critical_empty
+
     CATALOG_OUT.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     STATUS_OUT.write_text(json.dumps(status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     print(json.dumps(status, ensure_ascii=False, indent=2))
-    return 0 if rules_check["valid"] else 1
+    if not rules_check["valid"]:
+        return 1
+    if critical_empty:
+        print("[alert] Critical scrape count dropped to 0 (planes or packs).", file=sys.stderr)
+        return 2
+    return 0
 
 
 if __name__ == "__main__":

@@ -19,7 +19,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,22 +37,30 @@ import com.miclaro.manager.data.AvailablePack
 import com.miclaro.manager.data.ClaroLine
 
 private enum class PackDurationFilter(val label: String) {
+    ALL("Todos"),
     MONTH("Mes"),
     WEEK("Semana"),
     THREE_DAYS("3 días"),
-    ONE_DAY("1 día"),
-    ALL("Todos")
+    ONE_DAY("1 día")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PacksCatalogSheet(
     line: ClaroLine,
+    isRefreshingCatalog: Boolean = false,
+    onRefreshCatalog: () -> Unit = {},
+    onOpenPublicCatalog: () -> Unit = {},
     onDismiss: () -> Unit,
     onBuyPack: (AvailablePack) -> Unit,
     onOpenFullWebCatalog: () -> Unit
 ) {
     var selectedFilter by remember { mutableStateOf(PackDurationFilter.ALL) }
+    var searchQuery by remember { mutableStateOf("") }
+    var onlyCredit by remember { mutableStateOf(false) }
+    var onlyEpic by remember { mutableStateOf(false) }
+    var onlyRoaming by remember { mutableStateOf(false) }
+    var onlyCashback by remember { mutableStateOf(false) }
 
     val countsByFilter = remember(line.availablePacks) {
         PackDurationFilter.entries.associateWith { filter ->
@@ -57,9 +68,30 @@ fun PacksCatalogSheet(
         }
     }
 
-    val filteredAndSortedPacks = remember(line.availablePacks, selectedFilter) {
+    val filteredAndSortedPacks = remember(
+        line.availablePacks,
+        selectedFilter,
+        searchQuery,
+        onlyCredit,
+        onlyEpic,
+        onlyRoaming,
+        onlyCashback
+    ) {
+        val q = searchQuery.trim().lowercase()
         line.availablePacks
             .filter { pack -> matchesDurationFilter(pack, selectedFilter) }
+            .filter { pack -> !onlyCredit || pack.canBuyWithCredit }
+            .filter { pack -> !onlyEpic || pack.isEpic }
+            .filter { pack -> !onlyRoaming || pack.hasRoaming }
+            .filter { pack -> !onlyCashback || !pack.cashbackText.isNullOrBlank() || pack.hasCashbackFlag }
+            .filter { pack ->
+                if (q.isEmpty()) true
+                else {
+                    pack.description.lowercase().contains(q) ||
+                        pack.extraDetails.orEmpty().lowercase().contains(q) ||
+                        pack.priceText.lowercase().contains(q)
+                }
+            }
             .sortedBy { packRelevanceScore(it) }
     }
 
@@ -69,19 +101,42 @@ fun PacksCatalogSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            Text(
-                text = "Packs disponibles hoy • ${line.alias}",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Saldo disponible: ${line.balance} • ${line.availablePacks.size} packs",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Packs disponibles hoy • ${line.alias}",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Saldo: ${line.balance} • ${filteredAndSortedPacks.size}/${line.availablePacks.size} packs",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(
+                    enabled = !isRefreshingCatalog,
+                    onClick = onRefreshCatalog
+                ) {
+                    Text(if (isRefreshingCatalog) "Actualizando..." else "Actualizar")
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
 
             if (line.availablePacks.isNotEmpty()) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Buscar GB, ÉPICO, WhatsApp, roaming...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -97,25 +152,45 @@ fun PacksCatalogSheet(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = onlyCredit,
+                        onClick = { onlyCredit = !onlyCredit },
+                        label = { Text("Con saldo") }
+                    )
+                    FilterChip(
+                        selected = onlyEpic,
+                        onClick = { onlyEpic = !onlyEpic },
+                        label = { Text("ÉPICO") }
+                    )
+                    FilterChip(
+                        selected = onlyRoaming,
+                        onClick = { onlyRoaming = !onlyRoaming },
+                        label = { Text("Roaming") }
+                    )
+                    FilterChip(
+                        selected = onlyCashback,
+                        onClick = { onlyCashback = !onlyCashback },
+                        label = { Text("Cashback") }
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             if (line.availablePacks.isEmpty()) {
                 Text(
-                    text = "No se pudo cargar el catálogo offline. Abrí el catálogo web para ver todos los packs.",
+                    text = "No se pudo cargar el catálogo offline. Actualizá o abrí el catálogo web para ver todos los packs.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = onOpenFullWebCatalog,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Abrir Packs Ya Web")
-                }
             } else if (filteredAndSortedPacks.isEmpty()) {
                 Text(
-                    text = "No hay packs en la categoría '${selectedFilter.label}'. Probá con 'Todos'.",
+                    text = "No hay packs que coincidan con el filtro actual.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -123,7 +198,7 @@ fun PacksCatalogSheet(
             } else {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.height(400.dp)
+                    modifier = Modifier.height(360.dp)
                 ) {
                     items(filteredAndSortedPacks, key = { it.packId }) { pack ->
                         Card(
@@ -181,7 +256,27 @@ fun PacksCatalogSheet(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(20.dp))
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onOpenPublicCatalog,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Planes / Tarifas")
+                }
+                Button(
+                    onClick = onOpenFullWebCatalog,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDA291C)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Packs Ya Web")
+                }
+            }
+            Spacer(modifier = Modifier.height(18.dp))
         }
     }
 }

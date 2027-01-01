@@ -12,17 +12,40 @@ import java.time.LocalDate
  * discovered API endpoints, and captured payloads securely.
  */
 class SessionManager(context: Context) {
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
+    private val appContext = context.applicationContext
+    private val prefs = createEncryptedPrefs(appContext)
 
-    private val prefs = EncryptedSharedPreferences.create(
-        context,
-        "claro_secure_prefs",
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private fun createEncryptedPrefs(ctx: Context): android.content.SharedPreferences {
+        return try {
+            val masterKey = MasterKey.Builder(ctx)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            EncryptedSharedPreferences.create(
+                ctx,
+                PREFS_NAME,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (_: Exception) {
+            // Recover gracefully if Android Keystore key was invalidated (e.g. backup/restore).
+            runCatching { ctx.deleteSharedPreferences(PREFS_NAME) }
+            runCatching {
+                val masterKey = MasterKey.Builder(ctx)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build()
+                EncryptedSharedPreferences.create(
+                    ctx,
+                    PREFS_NAME,
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+            }.getOrElse {
+                ctx.getSharedPreferences("${PREFS_NAME}_fallback", Context.MODE_PRIVATE)
+            }
+        }
+    }
 
     fun saveCookies(cookieHeader: String) {
         prefs.edit().putString(KEY_COOKIES, cookieHeader).apply()
@@ -61,6 +84,9 @@ class SessionManager(context: Context) {
         !getSavedUsername().isNullOrBlank() && !getSavedPassword().isNullOrBlank()
 
     fun clearSession() {
+        synchronized(capturedPayloadsMemory) {
+            capturedPayloadsMemory.clear()
+        }
         prefs.edit()
             .remove(KEY_COOKIES)
             .remove(KEY_BEARER_TOKEN)
@@ -79,24 +105,18 @@ class SessionManager(context: Context) {
     }
 
     fun saveCapturedPayload(url: String, body: String) {
-        val current = getCapturedPayloads().toMutableMap()
-        current[url] = body.take(150_000) // keep within reasonable prefs size
-        val json = JSONObject()
-        current.forEach { (k, v) -> json.put(k, v) }
-        prefs.edit().putString(KEY_CAPTURED_MAP, json.toString()).apply()
+        synchronized(capturedPayloadsMemory) {
+            if (capturedPayloadsMemory.size >= MAX_CAPTURED_ENTRIES && !capturedPayloadsMemory.containsKey(url)) {
+                val oldestKey = capturedPayloadsMemory.keys.firstOrNull()
+                if (oldestKey != null) capturedPayloadsMemory.remove(oldestKey)
+            }
+            capturedPayloadsMemory[url] = body.take(MAX_CAPTURED_CHARS)
+        }
         addDiscoveredApiUrl(url)
     }
 
-    fun getCapturedPayloads(): Map<String, String> {
-        val raw = prefs.getString(KEY_CAPTURED_MAP, null) ?: return emptyMap()
-        return try {
-            val obj = JSONObject(raw)
-            val map = mutableMapOf<String, String>()
-            obj.keys().forEach { key -> map[key] = obj.optString(key) }
-            map
-        } catch (_: Exception) {
-            emptyMap()
-        }
+    fun getCapturedPayloads(): Map<String, String> = synchronized(capturedPayloadsMemory) {
+        capturedPayloadsMemory.toMap()
     }
 
     fun addDiscoveredApiUrl(url: String) {
@@ -331,6 +351,18 @@ class SessionManager(context: Context) {
         prefs.edit().putLong(KEY_REMOTE_RULES_SYNC_MS, ts).apply()
     }
 
+    fun getPublicCatalogJson(): String? = prefs.getString(KEY_PUBLIC_CATALOG_JSON, null)
+
+    fun savePublicCatalogJson(json: String) {
+        prefs.edit().putString(KEY_PUBLIC_CATALOG_JSON, json).apply()
+    }
+
+    fun getLastPublicCatalogSyncMs(): Long = prefs.getLong(KEY_PUBLIC_CATALOG_SYNC_MS, 0L)
+
+    fun setLastPublicCatalogSyncMs(ts: Long) {
+        prefs.edit().putLong(KEY_PUBLIC_CATALOG_SYNC_MS, ts).apply()
+    }
+
     fun wasNotifiedToday(alertKey: String): Boolean {
         val today = LocalDate.now().toString()
         return prefs.getString("notif_$alertKey", null) == today
@@ -342,6 +374,11 @@ class SessionManager(context: Context) {
     }
 
     companion object {
+        private const val PREFS_NAME = "claro_secure_prefs"
+        private const val MAX_CAPTURED_ENTRIES = 12
+        private const val MAX_CAPTURED_CHARS = 16_000
+        private val capturedPayloadsMemory = LinkedHashMap<String, String>()
+
         private const val KEY_COOKIES = "session_cookies"
         private const val KEY_BEARER_TOKEN = "bearer_token"
         private const val KEY_CAPTURED_MAP = "captured_payloads_map"
@@ -357,5 +394,7 @@ class SessionManager(context: Context) {
         private const val KEY_CATALOG_VERSION = "catalog_version"
         private const val KEY_REMOTE_RULES_JSON = "remote_rules_json"
         private const val KEY_REMOTE_RULES_SYNC_MS = "remote_rules_sync_ms"
+        private const val KEY_PUBLIC_CATALOG_JSON = "public_catalog_json"
+        private const val KEY_PUBLIC_CATALOG_SYNC_MS = "public_catalog_sync_ms"
     }
 }

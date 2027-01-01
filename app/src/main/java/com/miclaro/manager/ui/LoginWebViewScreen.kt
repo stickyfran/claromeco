@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import com.miclaro.manager.data.ClaroApiClient
 import com.miclaro.manager.data.SessionManager
+import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
@@ -95,6 +96,17 @@ fun LoginWebViewScreen(
             }
         } else if (isQuickWebView) {
             onCloseQuickWebView()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            mainHandler.removeCallbacksAndMessages(null)
+            webViewHolder[0]?.let { wv ->
+                wv.stopLoading()
+                wv.destroy()
+                webViewHolder[0] = null
+            }
         }
     }
 
@@ -160,47 +172,49 @@ fun LoginWebViewScreen(
                             settings.javaScriptCanOpenWindowsAutomatically = true
                             settings.useWideViewPort = true
                             settings.loadWithOverviewMode = true
-                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             webChromeClient = WebChromeClient()
 
-                            addJavascriptInterface(
-                                object {
-                                    @JavascriptInterface
-                                    fun onApiResponse(url: String, body: String) {
-                                        if (url.contains("claro.com.ar") || url.contains("claro.amx")) {
-                                            sessionManager.saveCapturedPayload(url, body)
+                            if (!isQuickWebView) {
+                                addJavascriptInterface(
+                                    object {
+                                        @JavascriptInterface
+                                        fun onApiResponse(url: String, body: String) {
+                                            if (url.contains("m-miclaro.claro.com.ar") || url.contains("simple.claro.com.ar")) {
+                                                sessionManager.saveCapturedPayload(url, body)
+                                            }
                                         }
-                                    }
 
-                                    @JavascriptInterface
-                                    fun onBearerToken(token: String) {
-                                        if (token.startsWith("Bearer ", ignoreCase = true)) {
-                                            sessionManager.saveBearerToken(token)
+                                        @JavascriptInterface
+                                        fun onBearerToken(token: String) {
+                                            if (token.startsWith("Bearer ", ignoreCase = true)) {
+                                                sessionManager.saveBearerToken(token)
+                                            }
                                         }
-                                    }
 
-                                    @JavascriptInterface
-                                    fun onDomText(text: String) {
-                                        if (text.isNotBlank()) {
-                                            sessionManager.saveDomSnapshot(text)
+                                        @JavascriptInterface
+                                        fun onDomText(text: String) {
+                                            if (text.isNotBlank()) {
+                                                sessionManager.saveDomSnapshot(text)
+                                            }
                                         }
-                                    }
 
-                                    @JavascriptInterface
-                                    fun onUsernameSubmitted(username: String) {
-                                        sessionManager.saveUsernameTemp(username)
-                                    }
-
-                                    @JavascriptInterface
-                                    fun onPasswordSubmitted(password: String) {
-                                        val user = sessionManager.getSavedUsername().orEmpty()
-                                        if (user.isNotBlank() && password.isNotBlank()) {
-                                            sessionManager.saveCredentials(user, password)
+                                        @JavascriptInterface
+                                        fun onUsernameSubmitted(username: String) {
+                                            sessionManager.saveUsernameTemp(username)
                                         }
-                                    }
-                                },
-                                "ClaroBridge"
-                            )
+
+                                        @JavascriptInterface
+                                        fun onPasswordSubmitted(password: String) {
+                                            val user = sessionManager.getSavedUsername().orEmpty()
+                                            if (user.isNotBlank() && password.isNotBlank()) {
+                                                sessionManager.saveCredentials(user, password)
+                                            }
+                                        }
+                                    },
+                                    "ClaroBridge"
+                                )
+                            }
 
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(
@@ -261,8 +275,8 @@ fun injectKeycloakCredentialHook(
     savedUser: String?,
     savedPass: String?
 ) {
-    val safeUser = savedUser.orEmpty().replace("\\", "\\\\").replace("'", "\\'")
-    val safePass = savedPass.orEmpty().replace("\\", "\\\\").replace("'", "\\'")
+    val safeUserJs = JSONObject.quote(savedUser.orEmpty())
+    val safePassJs = JSONObject.quote(savedPass.orEmpty())
     view?.evaluateJavascript(
         """
         (function() {
@@ -294,15 +308,17 @@ fun injectKeycloakCredentialHook(
             }
 
             if ($autoRelogin) {
+                const userVal = $safeUserJs;
+                const passVal = $safePassJs;
                 setTimeout(function() {
-                    if (uInput && '$safeUser') {
-                        uInput.value = '$safeUser';
+                    if (uInput && userVal) {
+                        uInput.value = userVal;
                         uInput.dispatchEvent(new Event('input', { bubbles: true }));
                         const btn = document.querySelector('#kc-login, button[type="submit"], input[type="submit"]');
                         if (btn) btn.click();
                         else if (form) form.submit();
-                    } else if (pInput && '$safePass') {
-                        pInput.value = '$safePass';
+                    } else if (pInput && passVal) {
+                        pInput.value = passVal;
                         pInput.dispatchEvent(new Event('input', { bubbles: true }));
                         const btn = document.querySelector('#kc-login, button[type="submit"], input[type="submit"]');
                         if (btn) btn.click();
@@ -329,10 +345,22 @@ fun HiddenAutoReloginWebView(
     onTimeoutOrError: () -> Unit
 ) {
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val webViewHolder = remember { arrayOfNulls<WebView>(1) }
 
     LaunchedEffect(attempt) {
         delay(18_000L)
         onTimeoutOrError()
+    }
+
+    DisposableEffect(attempt) {
+        onDispose {
+            mainHandler.removeCallbacksAndMessages(null)
+            webViewHolder[0]?.let { wv ->
+                wv.stopLoading()
+                wv.destroy()
+                webViewHolder[0] = null
+            }
+        }
     }
 
     Box(modifier = Modifier.size(1.dp)) {
@@ -342,10 +370,12 @@ fun HiddenAutoReloginWebView(
                 val cm = CookieManager.getInstance()
                 cm.setAcceptCookie(true)
                 WebView(context).apply {
+                    webViewHolder[0] = this
                     cm.setAcceptThirdPartyCookies(this, true)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.databaseEnabled = true
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     var done = false
 
                     webViewClient = object : WebViewClient() {
