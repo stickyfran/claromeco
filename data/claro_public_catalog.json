@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2027-01-01T18:17:08Z",
+  "updatedAt": "2027-01-01T18:32:47Z",
   "engine": "playwright-chromium",
   "sources": {
     "planes": "https://www.claro.com.ar/personas/planes-prepago-pospago",
@@ -33,6 +33,21 @@
         "Noches Libres",
         "Roaming Limítrofes"
       ],
+      "apps": [
+        "WhatsApp",
+        "Roaming",
+        "Spotify",
+        "Noches Libres"
+      ],
+      "extraData": [
+        "5 GB para navegar + 5 GB para Spotify y Redes x"
+      ],
+      "imageAlts": [
+        "WhatsApp negro",
+        "Icon smartphone Color Gris",
+        "icono smartphone hombre gris",
+        "icono planeta flecha global"
+      ],
       "isEpic": true,
       "hasRoaming": true,
       "hasWhatsapp": true,
@@ -55,6 +70,15 @@
         "+ Llamadas ilimitadas a todas las compañías",
         "+ Noches Libres (500 MB por noche para usar de 22:00 a 06:00 AM)"
       ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales",
+        "Noches Libres"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "arrow icon"
+      ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": true,
@@ -73,6 +97,11 @@
       "benefits": [
         "WhatsApp x 5 días"
       ],
+      "apps": [
+        "WhatsApp"
+      ],
+      "extraData": [],
+      "imageAlts": [],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": true,
@@ -89,19 +118,28 @@
       "originalPrice": "$63.845",
       "discount": null,
       "benefits": [
-        "/mes",
         "Todos los GB de tu Plan para usar en Argentina y América",
-        "Incluye",
-        "15% Cashback pagando con Claro Pay​",
+        "15% Cashback pagando con Claro Pay",
         "3 meses gratis de Youtube Premium Plan individual",
         "1 mes de Prime Video",
         "1 mes del Plan Premium de Disney+",
-        "Con Claro en tu casa también ahorrás $4.000 x mes​"
+        "Con Claro en tu casa también ahorrás $4.000 x mes"
+      ],
+      "apps": [
+        "Disney+",
+        "Prime Video",
+        "YouTube"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "Image 1",
+        "Image 2",
+        "Image 3"
       ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": false,
-      "summary": "Control 4 Gigas $31.923 /mes Antes: $63.845 /mes Todos los GB de tu Plan para usar en Argentina y América Incluye 15% Cashback pagando con Claro Pay​ 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes​ Lo quiero Térm"
+      "summary": "Control 4 Gigas $31.923 /mes Antes: $63.845 /mes Todos los GB de tu Plan para usar en Argentina y América Incluye 15% Cashback pagando con Claro Pay 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes Lo quiero Términ"
     },
     {
       "kind": "plan",
@@ -114,19 +152,28 @@
       "originalPrice": "$72.575",
       "discount": null,
       "benefits": [
-        "/mes",
         "Todos los GB de tu Plan para usar en Argentina y América",
-        "Incluye",
-        "15% Cashback pagando con Claro Pay​",
+        "15% Cashback pagando con Claro Pay",
         "3 meses gratis de Youtube Premium Plan individual",
         "1 mes de Prime Video",
         "1 mes del Plan Premium de Disney+",
-        "Con Claro en tu casa también ahorrás $4.000 x mes​"
+        "Con Claro en tu casa también ahorrás $4.000 x mes"
+      ],
+      "apps": [
+        "Disney+",
+        "Prime Video",
+        "YouTube"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "Image 1",
+        "Image 2",
+        "Image 3"
       ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": false,
-      "summary": "Control 7 Gigas $36.288 /mes Antes: $72.575 /mes Todos los GB de tu Plan para usar en Argentina y América Incluye 15% Cashback pagando con Claro Pay​ 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes​ Lo quiero Térm"
+      "summary": "Control 7 Gigas $36.288 /mes Antes: $72.575 /mes Todos los GB de tu Plan para usar en Argentina y América Incluye 15% Cashback pagando con Claro Pay 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes Lo quiero Términ"
     },
     {
       "kind": "plan",
@@ -139,19 +186,28 @@
       "originalPrice": "$92.270",
       "discount": null,
       "benefits": [
-        "/mes",
         "Todos los GB de tu Plan para usar en Argentina, América y Europa",
-        "Incluye",
-        "15% Cashback pagando con Claro Pay​",
+        "15% Cashback pagando con Claro Pay",
         "3 meses gratis de Youtube Premium Plan individual",
         "1 mes de Prime Video",
         "1 mes del Plan Premium de Disney+",
-        "Con Claro en tu casa también ahorrás $4.000 x mes​"
+        "Con Claro en tu casa también ahorrás $4.000 x mes"
+      ],
+      "apps": [
+        "Disney+",
+        "Prime Video",
+        "YouTube"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "Image 1",
+        "Image 2",
+        "Image 3"
       ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": false,
-      "summary": "Control 10 Gigas $46.135 /mes Antes: $92.270 /mes Todos los GB de tu Plan para usar en Argentina, América y Europa Incluye 15% Cashback pagando con Claro Pay​ 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes​ Lo qu"
+      "summary": "Control 10 Gigas $46.135 /mes Antes: $92.270 /mes Todos los GB de tu Plan para usar en Argentina, América y Europa Incluye 15% Cashback pagando con Claro Pay 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes Lo quie"
     },
     {
       "kind": "plan",
@@ -164,19 +220,28 @@
       "originalPrice": "$123.035",
       "discount": null,
       "benefits": [
-        "/mes",
         "Todos los GB de tu Plan para usar en Argentina, América, Europa y Asia",
-        "Incluye",
-        "15% Cashback pagando con Claro Pay​",
+        "15% Cashback pagando con Claro Pay",
         "3 meses gratis de Youtube Premium Plan individual",
         "1 mes de Prime Video",
         "1 mes del Plan Premium de Disney+",
-        "Con Claro en tu casa también ahorrás $4.000 x mes​"
+        "Con Claro en tu casa también ahorrás $4.000 x mes"
+      ],
+      "apps": [
+        "Disney+",
+        "Prime Video",
+        "YouTube"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "Image 1",
+        "Image 2",
+        "Image 3"
       ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": false,
-      "summary": "Control 30 Gigas $61.518 /mes Antes: $123.035 /mes Todos los GB de tu Plan para usar en Argentina, América, Europa y Asia Incluye 15% Cashback pagando con Claro Pay​ 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes"
+      "summary": "Control 30 Gigas $61.518 /mes Antes: $123.035 /mes Todos los GB de tu Plan para usar en Argentina, América, Europa y Asia Incluye 15% Cashback pagando con Claro Pay 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes "
     },
     {
       "kind": "plan",
@@ -189,19 +254,28 @@
       "originalPrice": "$141.485",
       "discount": null,
       "benefits": [
-        "/mes",
         "Todos los GB de tu Plan para usar en Argentina y Mundo",
-        "Incluye",
-        "15% Cashback pagando con Claro Pay​",
+        "15% Cashback pagando con Claro Pay",
         "3 meses gratis de Youtube Premium Plan individual",
         "1 mes de Prime Video",
         "1 mes del Plan Premium de Disney+",
-        "Con Claro en tu casa también ahorrás $4.000 x mes​"
+        "Con Claro en tu casa también ahorrás $4.000 x mes"
+      ],
+      "apps": [
+        "Disney+",
+        "Prime Video",
+        "YouTube"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "Image 1",
+        "Image 2",
+        "Image 3"
       ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": false,
-      "summary": "Control 50 Gigas $70.743 /mes Antes: $141.485 /mes Todos los GB de tu Plan para usar en Argentina y Mundo Incluye 15% Cashback pagando con Claro Pay​ 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes​ Lo quiero Térm"
+      "summary": "Control 50 Gigas $70.743 /mes Antes: $141.485 /mes Todos los GB de tu Plan para usar en Argentina y Mundo Incluye 15% Cashback pagando con Claro Pay 3 meses gratis de Youtube Premium Plan individual 1 mes de Prime Video 1 mes del Plan Premium de Disney+ Con Claro en tu casa también ahorrás $4.000 x mes Lo quiero Términ"
     }
   ],
   "packs": [
@@ -218,8 +292,14 @@
       "benefits": [
         "Pack Noche",
         "Para usar de 22:00 a 6:00 AM",
-        "WhatsApp",
-        "1.005"
+        "WhatsApp"
+      ],
+      "apps": [
+        "WhatsApp"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -238,10 +318,16 @@
       "discount": "50% de descuento",
       "benefits": [
         "WhatsApp",
-        "Redes sociales",
-        "11.355",
-        "50% de descuento",
-        "22.710"
+        "Redes sociales"
+      ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -260,10 +346,16 @@
       "discount": "50% de descuento",
       "benefits": [
         "WhatsApp",
-        "Redes sociales",
-        "9.970",
-        "50% de descuento",
-        "19.940"
+        "Redes sociales"
+      ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -281,8 +373,14 @@
       "originalPrice": null,
       "discount": null,
       "benefits": [
-        "WhatsApp",
-        "2.370"
+        "WhatsApp"
+      ],
+      "apps": [
+        "WhatsApp"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -300,8 +398,14 @@
       "originalPrice": null,
       "discount": null,
       "benefits": [
-        "WhatsApp",
-        "3.400"
+        "WhatsApp"
+      ],
+      "apps": [
+        "WhatsApp"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -320,8 +424,16 @@
       "discount": null,
       "benefits": [
         "WhatsApp",
-        "Redes sociales",
-        "4.695"
+        "Redes sociales"
+      ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -342,6 +454,15 @@
         "WhatsApp",
         "Redes sociales"
       ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro"
+      ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": true,
@@ -361,6 +482,15 @@
         "WhatsApp",
         "Redes sociales"
       ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro"
+      ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": true,
@@ -378,6 +508,13 @@
       "discount": null,
       "benefits": [
         "Válido hasta la renovación de tu abono"
+      ],
+      "apps": [
+        "WhatsApp"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -401,6 +538,12 @@
         "Conocé más",
         "Incluye WhatsApp"
       ],
+      "apps": [
+        "WhatsApp",
+        "Roaming"
+      ],
+      "extraData": [],
+      "imageAlts": [],
       "isEpic": false,
       "hasRoaming": true,
       "hasWhatsapp": true,
@@ -423,6 +566,12 @@
         "Conocé más",
         "Incluye WhatsApp"
       ],
+      "apps": [
+        "WhatsApp",
+        "Roaming"
+      ],
+      "extraData": [],
+      "imageAlts": [],
       "isEpic": false,
       "hasRoaming": true,
       "hasWhatsapp": true,
@@ -445,6 +594,12 @@
         "Conocé más",
         "Incluye WhatsApp"
       ],
+      "apps": [
+        "WhatsApp",
+        "Roaming"
+      ],
+      "extraData": [],
+      "imageAlts": [],
       "isEpic": false,
       "hasRoaming": true,
       "hasWhatsapp": true,
@@ -467,6 +622,12 @@
         "Conocé más",
         "Incluye WhatsApp"
       ],
+      "apps": [
+        "WhatsApp",
+        "Roaming"
+      ],
+      "extraData": [],
+      "imageAlts": [],
       "isEpic": false,
       "hasRoaming": true,
       "hasWhatsapp": true,
@@ -489,6 +650,12 @@
         "Conocé más",
         "Incluye WhatsApp"
       ],
+      "apps": [
+        "WhatsApp",
+        "Roaming"
+      ],
+      "extraData": [],
+      "imageAlts": [],
       "isEpic": false,
       "hasRoaming": true,
       "hasWhatsapp": true,
@@ -511,6 +678,12 @@
         "Conocé más",
         "Incluye WhatsApp"
       ],
+      "apps": [
+        "WhatsApp",
+        "Roaming"
+      ],
+      "extraData": [],
+      "imageAlts": [],
       "isEpic": false,
       "hasRoaming": true,
       "hasWhatsapp": true,
@@ -535,6 +708,23 @@
         "Roaming Limítrofes",
         "5GB exclusivos para usar en:"
       ],
+      "apps": [
+        "WhatsApp",
+        "Roaming",
+        "Spotify",
+        "Noches Libres"
+      ],
+      "extraData": [
+        "5 GB para navegar + 5 GB para Spotify y Redes Prepago Épico Incluye",
+        "5GB exclusivos para usar en"
+      ],
+      "imageAlts": [
+        "WhatsApp negro",
+        "Icon smartphone Color Gris",
+        "icono smartphone hombre gris",
+        "icono planeta flecha global",
+        "Image 1"
+      ],
       "isEpic": true,
       "hasRoaming": true,
       "hasWhatsapp": true,
@@ -554,6 +744,13 @@
         "¡Este Pack tiene Cashback! Tu plata vuelve",
         "Pack Noche para usar de 22:00 a 06:00 am",
         "WhatsApp"
+      ],
+      "apps": [
+        "WhatsApp"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -576,8 +773,19 @@
         "1000 SMS",
         "Claro TV20+",
         "1000 minutos",
-        "Redes sociales",
-        "15% de descuento"
+        "Redes sociales"
+      ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "Mensaje negro",
+        "TV negro",
+        "RRSS negro",
+        "Image 1"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -599,6 +807,16 @@
         "WhatsApp",
         "Redes sociales"
       ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro",
+        "Image 1"
+      ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": true,
@@ -618,6 +836,16 @@
         "Renovación Automática",
         "WhatsApp",
         "Redes sociales"
+      ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro",
+        "Image 1"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -639,8 +867,18 @@
         "WhatsApp",
         "Claro TV20+",
         "500 minutos + 500 SMS",
-        "Redes sociales",
-        "10% de descuento"
+        "Redes sociales"
+      ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "TV negro",
+        "RRSS negro",
+        "Image 1"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -661,6 +899,13 @@
         "Renovación Automática",
         "WhatsApp"
       ],
+      "apps": [
+        "WhatsApp"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro"
+      ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": true,
@@ -679,6 +924,13 @@
       "benefits": [
         "Renovación Automática",
         "WhatsApp"
+      ],
+      "apps": [
+        "WhatsApp"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -700,6 +952,15 @@
         "WhatsApp",
         "200 SMS + 200 MIN"
       ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro"
+      ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": true,
@@ -719,6 +980,16 @@
         "Renovación Automática",
         "WhatsApp",
         "Redes sociales"
+      ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro",
+        "Image 1"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -740,6 +1011,16 @@
         "WhatsApp",
         "Pack TV 20+",
         "500 SMS + 500 MIN"
+      ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "TV negro",
+        "RRSS negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -763,6 +1044,17 @@
         "1000 SMS + 1000 MIN",
         "Redes sociales"
       ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "TV negro",
+        "RRSS negro",
+        "Image 1"
+      ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": true,
@@ -784,6 +1076,16 @@
         "2000 SMS + 2000 MIN",
         "Redes sociales"
       ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro",
+        "Image 1"
+      ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": true,
@@ -802,6 +1104,16 @@
       "benefits": [
         "WhatsApp",
         "Redes sociales"
+      ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro",
+        "Image 1"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -822,6 +1134,16 @@
         "WhatsApp",
         "Redes sociales"
       ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro",
+        "RRSS negro",
+        "Image 1"
+      ],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": true,
@@ -839,6 +1161,13 @@
       "discount": null,
       "benefits": [
         "WhatsApp"
+      ],
+      "apps": [
+        "WhatsApp"
+      ],
+      "extraData": [],
+      "imageAlts": [
+        "WhatsApp negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
@@ -858,6 +1187,9 @@
       "benefits": [
         "Pack Llamadas"
       ],
+      "apps": [],
+      "extraData": [],
+      "imageAlts": [],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": false,
@@ -876,6 +1208,9 @@
       "benefits": [
         "Pack SMS"
       ],
+      "apps": [],
+      "extraData": [],
+      "imageAlts": [],
       "isEpic": false,
       "hasRoaming": false,
       "hasWhatsapp": false,
@@ -897,6 +1232,16 @@
         "+ Llamadas ilimitadas a todos los Claro",
         "Todo gratis x 30 días con tu primera recarga desde $9000",
         "Ver términos y condiciones"
+      ],
+      "apps": [
+        "WhatsApp",
+        "Redes sociales"
+      ],
+      "extraData": [
+        "+ 1GB de redes sociales WhatsApp + Llamadas ilimitadas a todos los Claro Todo gratis x 30 días con tu primera recarga desde"
+      ],
+      "imageAlts": [
+        "WhatsApp negro"
       ],
       "isEpic": false,
       "hasRoaming": false,
